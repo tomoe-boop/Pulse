@@ -206,3 +206,9 @@ p{font-size:13px;line-height:1.7;margin-top:12px}
  .accessActions{margin-top:12px}
  #access button{white-space:normal;height:auto;min-height:38px}
 }
+
+#prefs{max-height:90vh;overflow-y:auto}
+#removal{border-top:1px solid var(--border);margin-top:19px;padding-top:18px}
+#uninstall{width:100%;border-color:#713e42;background:#43272c;color:#ffaba5}
+#uninstall:hover{background:#582d32;border-color:#bf6562}
+#removal p{font-size:12px;line-height:1.55;margin-top:8px}

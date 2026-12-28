@@ -24,6 +24,7 @@ with sync_playwright() as pw:
     p.locator('#plot').hover()
     assert p.locator('#tip').is_visible()
     p.click('#settings')
+    assert not p.is_visible('#uninstall')
     p.click('[data-unit="F"]')
     p.select_option('#rate','2000')
     p.keyboard.press('Escape')
@@ -65,6 +66,7 @@ with sync_playwright() as pw:
     assert p.evaluate('messages.at(-1)').startswith('csv:"Pulse')
     assert "'=example" in p.evaluate('messages.at(-1)')
     p.click('#pause');p.click('#pause');p.click('#settings');p.select_option('#rate','5000')
+    assert not p.is_visible('#uninstall')
     assert p.evaluate('messages.slice(-3)')==['pause','resume','5000']
     p.keyboard.press('Escape')
     p.click('[data-page="home"]')
@@ -90,6 +92,15 @@ with sync_playwright() as pw:
     assert not p.is_visible('#access') and '36' in p.inner_text('#ram')
     p.evaluate("postSample({error:'Ошибка чтения'})")
     assert p.inner_text('#notice')=='Ошибка чтения'
+    p.goto('about:blank')
+    p.set_content(native.replace('<body>', '<body data-installed>'))
+    p.click('#settings')
+    assert p.is_visible('#uninstall') and 'Удалить Pulse с ПК' in p.inner_text('#uninstall')
+    p.keyboard.press('Escape')
+    assert p.evaluate('messages')==['ready']
+    p.click('#settings')
+    p.click('#uninstall')
+    assert p.evaluate('messages')==['ready','uninstall']
     assert not errors,errors
     print('Simulated WebView2 bridge: messaging, missing sensors, escaping, export, settings, errors OK')
     b.close()

@@ -14,7 +14,7 @@ sealed class BasicView : TableLayoutPanel
     readonly Font heading;
     readonly Font normal;
 
-    public BasicView(Action openPawnIo, Action<bool> restartPulse)
+    public BasicView(Action openPawnIo, Action<bool> restartPulse, Action? uninstall)
     {
         Dock = DockStyle.Fill;
         BackColor = Color.FromArgb(15, 16, 19);
@@ -80,6 +80,12 @@ sealed class BasicView : TableLayoutPanel
         }
         getDriver = ActionButton("Сайт PawnIO", openPawnIo);
         restart = ActionButton("Перезапустить Pulse", () => restartPulse(elevate));
+        if (uninstall != null)
+        {
+            var remove = ActionButton("Удалить Pulse с ПК", uninstall);
+            remove.ForeColor = Color.Salmon;
+            remove.Visible = true;
+        }
     }
 
     public void ShowSnapshot(string json)

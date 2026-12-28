@@ -1,0 +1,174 @@
+Unicode true
+ManifestDPIAware true
+RequestExecutionLevel user
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "nsDialogs.nsh"
+!include "x64.nsh"
+!include "WinVer.nsh"
+
+!define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor"
+Name "Pulse"
+OutFile "..\artifacts\Pulse-Setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\Pulse"
+InstallDirRegKey HKCU "${UninstallKey}" "InstallLocation"
+BrandingText "Pulse  ${VERSION}   ·   Windows x64"
+SetCompressor zlib
+SetCompress auto
+CRCCheck on
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "Pulse"
+VIAddVersionKey "FileDescription" "Pulse — Установка"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Pulse"
+
+!define MUI_ICON "..\ui\pulse.ico"
+!define MUI_UNICON "..\ui\pulse.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "sidebar.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "sidebar.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "header.bmp"
+!define MUI_WELCOMEPAGE_TITLE "Установка Pulse"
+!define MUI_WELCOMEPAGE_TEXT "Следите за температурой и загрузкой компьютера в реальном времени.$\r$\n$\r$\nВы сможете выбрать папку установки и расположение ярлыков. Pulse будет доступен вашей учётной записи Windows.$\r$\n$\r$\nПеред обновлением закройте запущенные копии Pulse."
+!insertmacro MUI_PAGE_WELCOME
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Выберите папку для Pulse. Для установки нужны права записи в эту папку. Другие файлы в ней сохранятся."
+!insertmacro MUI_PAGE_DIRECTORY
+Page custom ShortcutsPage SaveOptions
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_TITLE "Pulse установлен"
+!define MUI_FINISHPAGE_TEXT "Приложение готово к работе.$\r$\n$\r$\nЕсли некоторые температуры недоступны, проверьте раздел «Система». Для части датчиков нужен отдельный драйвер PawnIO."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Pulse.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Запустить Pulse"
+!insertmacro MUI_PAGE_FINISH
+
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Удалить Pulse с ПК? Закройте все окна Pulse.$\r$\n$\r$\nБудут удалены приложение, его ярлыки, локальные данные и кэш. Для удаления найденных загрузок потребуется отдельное подтверждение. Отчёты, PawnIO и WebView2 Runtime сохранятся."
+!define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipConfirmed
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!define MUI_FINISHPAGE_TITLE "Pulse удалён"
+!define MUI_FINISHPAGE_TEXT "Приложение и его ярлыки удалены. Личные документы и общие компоненты Windows сохранены."
+!insertmacro MUI_UNPAGE_FINISH
+!insertmacro MUI_LANGUAGE "Russian"
+
+Var DesktopOption
+Var MenuOption
+Var DesktopBox
+Var MenuBox
+Var UiMode
+
+Function .onInit
+  SetRegView 64
+  ${IfNot} ${RunningX64}
+  ${OrIfNot} ${AtLeastWin10}
+    MessageBox MB_OK|MB_ICONSTOP "Нужна 64-разрядная версия Windows 10 или 11." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+  ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
+  ${If} $0 < 461808
+    MessageBox MB_OK|MB_ICONSTOP "Для мастера нужен Microsoft .NET Framework 4.7.2 или новее. Обновите Windows и повторите установку." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+  StrCpy $DesktopOption 1
+  StrCpy $MenuOption 1
+  ReadRegDWORD $0 HKCU "${UninstallKey}" "Desktop"
+  ${IfNot} ${Errors}
+    StrCpy $DesktopOption $0
+  ${EndIf}
+  ClearErrors
+  ReadRegDWORD $0 HKCU "${UninstallKey}" "StartMenu"
+  ${IfNot} ${Errors}
+    StrCpy $MenuOption $0
+  ${EndIf}
+  ${GetParameters} $0
+  ${GetOptions} $0 "/DESKTOP=" $1
+  ${If} $1 == "0"
+  ${OrIf} $1 == "1"
+    StrCpy $DesktopOption $1
+  ${EndIf}
+  ${GetOptions} $0 "/STARTMENU=" $1
+  ${If} $1 == "0"
+  ${OrIf} $1 == "1"
+    StrCpy $MenuOption $1
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+Function un.SkipConfirmed
+  ${GetParameters} $0
+  ${If} $0 == "/FROMPULSE"
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function ShortcutsPage
+  !insertmacro MUI_HEADER_TEXT "Ярлыки Pulse" "Выберите, откуда будет удобно запускать приложение."
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 5u 100% 20u "Можно выбрать оба варианта или не создавать ярлыки."
+  Pop $0
+  ${NSD_CreateCheckbox} 4u 32u 95% 16u "Создать ярлык на рабочем столе"
+  Pop $DesktopBox
+  ${NSD_SetState} $DesktopBox $DesktopOption
+  ${NSD_CreateCheckbox} 4u 55u 95% 16u "Создать ярлык в меню «Пуск»"
+  Pop $MenuBox
+  ${NSD_SetState} $MenuBox $MenuOption
+  ${NSD_CreateLabel} 0 94u 100% 18u "Папка установки"
+  Pop $0
+  ${NSD_CreateLabel} 0 111u 100% 30u "$INSTDIR"
+  Pop $0
+  nsDialogs::Show
+FunctionEnd
+
+Function SaveOptions
+  ${NSD_GetState} $DesktopBox $DesktopOption
+  ${NSD_GetState} $MenuBox $MenuOption
+FunctionEnd
+
+!macro Support
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "bin\Release\net472\Pulse.SetupSupport.exe"
+  File "bin\Release\net472\Pulse.SetupSupport.exe.config"
+  StrCpy $UiMode "interactive"
+  ${If} ${Silent}
+    StrCpy $UiMode "silent"
+  ${EndIf}
+!macroend
+
+!macro CheckResult
+  ${If} ${Errors}
+    MessageBox MB_OK|MB_ICONSTOP "Не удалось запустить помощник установки Pulse." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+  ${If} $0 != 0
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
+!macroend
+
+Section "Pulse"
+  !insertmacro Support
+  File "..\artifacts\publish\Pulse.exe"
+  WriteUninstaller "$PLUGINSDIR\UninstallPulse.exe"
+  DetailPrint "Установка Pulse в $INSTDIR"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" install "$INSTDIR" "$UiMode" "$EXEPATH" "${BUNDLE}" "$DesktopOption" "$MenuOption"' $0
+  !insertmacro CheckResult
+SectionEnd
+
+Section "Uninstall"
+  !insertmacro Support
+  DetailPrint "Удаление Pulse"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" remove "$INSTDIR" "$UiMode"' $0
+  !insertmacro CheckResult
+SectionEnd

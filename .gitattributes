@@ -12,3 +12,6 @@
 *.webp binary
 *.ttf binary
 *.ico binary
+*.bmp binary
+*.nsi text eol=lf
+*.ps1 text eol=lf

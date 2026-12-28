@@ -42,6 +42,9 @@ sealed class Dashboard : Form
     Task? reader;
     bool exiting;
     bool restarting;
+    static readonly string AppDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    static bool Installed => string.Equals(Environment.ProcessPath, Path.Combine(AppDirectory, Installation.App),
+        StringComparison.OrdinalIgnoreCase) && Installation.IsInstalled(AppDirectory);
     readonly bool isAdmin = IsAdministrator();
 
     static bool IsAdministrator()
@@ -77,7 +80,7 @@ sealed class Dashboard : Form
         var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"));
         foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "manrope.ttf" })
             page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
-        return page;
+        return Installed ? page.Replace("<body>", "<body data-installed>") : page;
     }
     async void Initialize(object? sender, EventArgs args)
     {
@@ -120,6 +123,7 @@ sealed class Dashboard : Form
                 switch (message)
                 {
                     case "ready": reader ??= Task.Run(Poll); break;
+                    case "uninstall": BeginInvoke(Uninstall); break;
                     case "pause": paused = true; break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
                     case "restart": BeginInvoke(() => Restart(false)); break;
@@ -155,10 +159,38 @@ sealed class Dashboard : Form
         browser = null;
         paused = false;
         Text = "Pulse — Базовый режим";
-        basic = new BasicView(OpenPawnIo, Restart);
+        basic = new BasicView(OpenPawnIo, Restart, Installed ? Uninstall : null);
         Controls.Add(basic);
         reader ??= Task.Run(Poll);
     }
+    void Uninstall()
+    {
+        if (exiting || restarting) return;
+        if (!Installed)
+        {
+            MessageBox.Show(this, "Не найдена зарегистрированная установка Pulse. Файлы не изменены.", "Pulse");
+            return;
+        }
+        const string text = "Pulse закроется. Будут удалены приложение, его ярлыки, локальные данные и кэш. " +
+            "Удаление скачанных копий нужно подтвердить отдельно.\n\n" +
+            "Ваши отчёты, драйвер PawnIO и WebView2 Runtime сохранятся.\n\nПродолжить?";
+        if (MessageBox.Show(this, text, "Удалить Pulse с ПК?", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        try
+        {
+            // Fixed, verified sibling only. Neither WebView2 nor a command string supplies the path.
+            var start = new ProcessStartInfo(Path.Combine(AppDirectory, Installation.Remover))
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetTempPath()
+            };
+            start.ArgumentList.Add("/FROMPULSE");
+            using var remover = Process.Start(start);
+            if (remover != null) Close();
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось запустить удаление Pulse"); }
+    }
+
     void OpenPawnIo()
     {
         if (exiting) return;

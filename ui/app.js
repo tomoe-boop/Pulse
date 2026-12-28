@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ trash:'M3 6h18M9 6V3h6v3m-10 0 1 14h12l1-14M10 10v6m4-6v6',
  external:'M14 4h6v6m0-6-9 9M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  wave:'M2 12h5l3-9 4 18 3-9h5',pc:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>',
@@ -213,6 +214,10 @@ $('pause').onclick=()=>{
  send(paused?'pause':'resume');schedule();
 };
 $('rate').onchange=e=>{rate=+e.target.value;send(String(rate));schedule()};
+if(host&&document.body.hasAttribute('data-installed')){
+ $('removal').hidden=false;
+ $('uninstall').onclick=()=>send('uninstall');
+}
 $('settings').onclick=()=>$('prefs').showModal();$('close').onclick=()=>$('prefs').close();
 $('export').onclick=save;$('export').ariaLabel='Сохранить отчёт CSV';$('export').title='Сохранить показания всех датчиков в CSV';
 $('query').oninput=$('group').onchange=table;
@@ -239,7 +244,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.1.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.2.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
