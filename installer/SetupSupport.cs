@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -71,11 +70,9 @@ internal static class SetupSupport
     {
         string path = LinkPath(folder);
         if (!owned && !create) return;
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        dynamic link = shell.CreateShortcut(path);
         if (File.Exists(path))
         {
-            if (!owned || Linked(path) || !Same((string)link.TargetPath, exe))
+            if (!owned || Linked(path) || !Same(Shortcut.Target(path), exe))
             {
                 if (create) throw new IOException("Ярлык уже занят другой программой. Снимите соответствующую галочку или переименуйте ярлык.\n" + path);
                 return;
@@ -84,11 +81,7 @@ internal static class SetupSupport
             return;
         }
         if (!create) return;
-        link.TargetPath = exe;
-        link.WorkingDirectory = Path.GetDirectoryName(exe);
-        link.Description = "Pulse — Мониторинг компьютера";
-        link.IconLocation = exe + ",0";
-        link.Save();
+        Shortcut.Create(path, exe);
         Require(File.Exists(path), "Не удалось создать ярлык " + path);
     }
 
@@ -152,6 +145,7 @@ internal static class SetupSupport
             key.SetValue("Publisher", "Pulse");
             key.SetValue("DisplayVersion", version);
             key.SetValue("InstallLocation", directory);
+            key.SetValue("DirectoryOwned", created || (existing?.GetValue("DirectoryOwned") as int?) == 1 ? 1 : 0);
             key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
             key.SetValue("DisplayIcon", $"\"{exe}\",0");
             key.SetValue("UninstallString", $"\"{remover}\"");
@@ -186,11 +180,12 @@ internal static class SetupSupport
     {
         Require(IsInstalled(directory), "Путь к установленной копии Pulse не подтверждён. Файлы не удалены.");
         var exe = Path.Combine(directory, App);
+        bool directoryOwned;
         using (var key = Registry.CurrentUser.OpenSubKey(RegistryPath))
         {
             Require(!File.Exists(exe) || (!Linked(exe) && Digest(exe) == key.GetValue("AppHash") as string),
                 "Файл Pulse.exe был заменён. Удаление остановлено, чтобы сохранить ваши данные.");
-            if (!silent) Cleanup.OfferDownloads(key, directory);
+            directoryOwned = (key.GetValue("DirectoryOwned") as int?) == 1;
             // Give the dashboard time to close and flush WebView2. Do not terminate user processes.
             for (int attempt = 0; ; attempt++)
             {
@@ -212,9 +207,10 @@ internal static class SetupSupport
             }
             foreach (var item in Shortcuts)
                 if ((key.GetValue(item.Flag) as int?) == 1) SetShortcut(item.Folder, exe, false, true);
+            if (!silent) Cleanup.OfferDownloads(key, directory);
             File.Delete(Path.Combine(directory, Remover));
         }
         Registry.CurrentUser.DeleteSubKey(RegistryPath, false);
-        DeleteIfEmpty(directory);
+        if (directoryOwned) DeleteIfEmpty(directory);
     }
 }

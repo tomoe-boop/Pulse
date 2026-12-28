@@ -30,10 +30,11 @@ function Install-Pulse([int]$onDesktop, [int]$inMenu) {
     Assert-Pulse ((Get-ItemProperty $key).UninstallString -eq ('"' + $remove + '"')) 'Uninstaller not registered'
     Assert-Pulse ((Test-Path $desktop) -eq [bool]$onDesktop) 'Unexpected desktop shortcut state'
     Assert-Pulse ((Test-Path $menu) -eq [bool]$inMenu) 'Unexpected Start menu shortcut state'
-    $shell = New-Object -ComObject WScript.Shell
+    $shell = New-Object -ComObject Shell.Application
     foreach ($path in @($desktop, $menu)) {
         if (Test-Path $path) {
-            Assert-Pulse ($shell.CreateShortcut($path).TargetPath -eq $exe) "Invalid target in $path"
+            $item = $shell.NameSpace((Split-Path $path)).ParseName('Pulse.lnk')
+            Assert-Pulse ($item.GetLink.Path -eq $exe) "Invalid target in $path"
         }
     }
     Write-Host "Install OK, desktop=$onDesktop, start=$inMenu"
@@ -88,3 +89,11 @@ Assert-Pulse (!(Test-Path $bundle)) 'Native bundle cache was not removed'
 Assert-Pulse ((Get-Content $testReport) -eq 'preserve this') 'Unrelated file changed'
 Assert-Pulse (Test-Path $setup) 'Silent operation removed the download without consent'
 Write-Host 'Uninstaller removed app, shortcuts, profiles, native cache and registry, preserving unrelated files.'
+
+$folder = Join-Path $env:RUNNER_TEMP 'Prior empty folder'
+$exe = Join-Path $folder 'Pulse.exe'
+$remove = Join-Path $folder 'UninstallPulse.exe'
+$null = New-Item -ItemType Directory -Path $folder
+Install-Pulse 0 0
+Uninstall-Pulse
+Assert-Pulse (Test-Path $folder) 'Pre-existing empty directory was deleted'
