@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Pulse · Мониторинг компьютера</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19H12L18 4L26 32L33 13L36 19H43"/></svg>Pulse</div>
+<nav><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
+<div class="tools"><span id="status">Подключение</span><button class="square" id="pause" aria-label="Приостановить" disabled><i data-i="pause"></i></button><button class="square" id="settings" title="Настройки" aria-label="Настройки"><i data-i="gear"></i></button></div>
+</div></header>
+<main class="wrap">
+<div class="heading"><h1 id="title">Обзор системы</h1>
+<div class="actions"><span id="uptime"><i data-i="clock"></i>Время работы <b id="up">—</b></span>
+<button id="export" class="outlined" disabled><i data-i="save"></i><span>Сохранить отчёт</span></button></div></div>
+<div id="notice" hidden></div>
+<section id="home">
+<div class="grid" id="cards"></div>
+<div class="grid bottom">
+<article class="chart">
+<div class="row"><h2><i data-i="chart"></i>История</h2><div class="controls"><div class="toggle"><button class="active" data-metric="Load">Загрузка</button><button data-metric="Temp">Температура</button></div>
+<label class="select"><select id="range" aria-label="Период графика"><option value="60">1 мин</option><option value="300">5 мин</option><option value="900">15 мин</option></select><i data-i="chevron"></i></label></div></div>
+<div id="legend"></div>
+<div id="plot"><svg id="chart" role="img" aria-label="История показаний"></svg><div id="tip" hidden></div></div>
+</article>
+<article class="side">
+<div class="row"><h2><i data-i="drive"></i>Накопители</h2><button class="mini" id="allDisks" aria-label="Сведения о дисках" title="Сведения о дисках"><i data-i="right"></i></button></div>
+<div id="volumes"></div>
+<div class="network"><h2><i data-i="wifi"></i>Сеть</h2><div id="network"></div></div>
+</article>
+</div>
+</section>
+<section id="sensors" hidden>
+<article><div class="row filters"><label class="search"><i data-i="search"></i><input id="query" placeholder="Поиск по датчикам" type="search"></label><label class="select"><select id="group" aria-label="Группа датчиков"></select><i data-i="chevron"></i></label><button class="outlined" id="reset"><i data-i="reset"></i>Сбросить мин/макс</button></div>
+<div class="table"><table><thead><tr><th>Датчик</th><th>Сейчас</th><th>Минимум</th><th>Максимум</th></tr></thead><tbody id="readings"></tbody></table></div></article>
+</section>
+<section id="system" hidden><div class="systemgrid">
+<article><h2><i data-i="pc"></i>Конфигурация</h2><div id="info"></div></article>
+<div><article><h2><i data-i="drive"></i>Накопители</h2><div id="disks"></div></article>
+<article class="help"><h2><i data-i="temp"></i>Доступ к датчикам</h2>
+<p>Прочерк означает, что показание недоступно. Для некоторых датчиков процессора и памяти нужны права администратора и драйвер PawnIO.</p>
+<p>Проверьте строку «Драйвер PawnIO» в конфигурации. Официальный сайт драйвера — pawnio.eu. Некоторые модули ОЗУ не имеют термодатчика.</p>
+<p>Для ОЗУ показана самая высокая температура среди модулей. Для ЦП отображается температура корпуса процессора или ядер, в зависимости от доступных датчиков.</p></article></div>
+</div></section>
+</main>
+<dialog id="prefs"><div class="row"><h2><i data-i="gear"></i>Настройки</h2><button aria-label="Закрыть" class="square" id="close"><i data-i="x"></i></button></div>
+<div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
+<div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
+<p>Настройки действуют до закрытия приложения. История за последние 15 минут хранится в памяти.</p>
+<p id="about">Pulse 1.0 · LibreHardwareMonitor</p></dialog>
+<script>/*DEMO*/</script><script>/*SCRIPT*/</script>
+</body></html>

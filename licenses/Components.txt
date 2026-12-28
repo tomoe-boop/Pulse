@@ -1,0 +1,25 @@
+Pulse uses unmodified NuGet components. The following libraries are covered by MPL 2.0.
+The source for each corresponding release is freely available at the URLs below.
+
+LibreHardwareMonitorLib 0.9.6 — LibreHardwareMonitor and contributors
+Portions copyright Michael Möller and contributors.
+https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/3d331e3370efb858411f19511373eff65a218701
+
+DiskInfoToolkit 1.1.2 — Florian K.
+https://github.com/Blacktempel/DiskInfoToolkit/tree/25319eae5781e75bcf141e844ceab2afe94d40ea
+
+RAMSPDToolkit-NDD 1.4.2 — Florian K.
+https://github.com/Blacktempel/RAMSPDToolkit/tree/3b47b960e0830fef344624ad5e389675d5f0a1ce
+
+BlackSharp.Core 1.0.7 — Florian K.
+https://github.com/Blacktempel/BlackSharp/tree/c70b735c6cec123ee8a046ac4a0bc6c606f52cf0
+
+Other components
+
+Manrope — The Manrope Project Authors, SIL OFL 1.1. See Manrope.txt.
+https://github.com/google/fonts/tree/main/ofl/manrope
+HidSharp 2.6.4 — James F. Bellinger. See HidSharp.txt.
+Microsoft.Web.WebView2 1.0.3800.47 — Microsoft Corporation. See WebView2.txt and WebView2-Notices.txt.
+.NET runtime, Windows Desktop, System.IO.Ports, System.Management, System.CodeDom and related components — Microsoft Corporation and contributors.
+See DotNet.txt, WindowsDesktop.txt and DotNet-Notices.txt.
+Mono.Posix.NETStandard 1.0.0 — Microsoft Corporation. See https://www.nuget.org/packages/Mono.Posix.NETStandard/1.0.0

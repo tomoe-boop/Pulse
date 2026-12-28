@@ -1,0 +1,147 @@
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Pulse;
+
+static class Program
+{
+    [STAThread]
+    static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new Dashboard());
+    }
+}
+
+sealed class Dashboard : Form
+{
+    readonly WebView2 browser = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15, 16, 19), AllowExternalDrop = false };
+    readonly CancellationTokenSource stop = new();
+    volatile bool paused;
+    volatile int interval = 1000;
+    Task? reader;
+    bool exiting;
+
+    public Dashboard()
+    {
+        Text = "Pulse — Мониторинг компьютера";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        BackColor = browser.DefaultBackgroundColor;
+        StartPosition = FormStartPosition.CenterScreen;
+        var area = Screen.PrimaryScreen!.WorkingArea;
+        ClientSize = new Size(Math.Min(area.Width - 40, (int)(1280 * DeviceDpi / 96.0)), Math.Min(area.Height - 80, (int)(850 * DeviceDpi / 96.0)));
+        MinimumSize = new Size(500, 460);
+        Controls.Add(browser);
+        Shown += Initialize;
+        FormClosing += ClosingDashboard;
+    }
+    static byte[] Resource(string name)
+    {
+        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pulse.ui." + name) ?? throw new FileNotFoundException(name);
+        using var bytes = new MemoryStream();
+        s.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+    static string Page()
+    {
+        static string Read(string name) => Encoding.UTF8.GetString(Resource(name));
+        var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"));
+        foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "manrope.ttf" })
+            page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
+        return page;
+    }
+    async void Initialize(object? sender, EventArgs args)
+    {
+        try
+        {
+            // A self-contained build extracts the native loader alongside the runtime.
+            var folders = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string)?.Split(Path.PathSeparator);
+            var loader = folders?.FirstOrDefault(dir => Path.IsPathFullyQualified(dir) && File.Exists(Path.Combine(dir, "coreclr.dll")) && File.Exists(Path.Combine(dir, "WebView2Loader.dll")));
+            if (loader != null) CoreWebView2Environment.SetLoaderDllFolderPath(loader);
+            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseMonitor", "WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(null, profile);
+            if (exiting) return;
+            await browser.EnsureCoreWebView2Async(env);
+            if (exiting) return;
+            var web = browser.CoreWebView2;
+            web.Settings.AreDevToolsEnabled = false;
+            web.Settings.AreDefaultContextMenusEnabled = false;
+            web.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            web.Settings.IsStatusBarEnabled = false;
+            web.Settings.AreHostObjectsAllowed = false;
+            web.NewWindowRequested += (_, e) => e.Handled = true;
+            web.NavigationStarting += (_, e) => { if (e.Uri != "about:blank" && !e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
+            web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            web.WebMessageReceived += (_, e) =>
+            {
+                var message = e.TryGetWebMessageAsString();
+                switch (message)
+                {
+                    case "ready": reader ??= Task.Run(Poll); break;
+                    case "pause": paused = true; break;
+                    case "resume": paused = false; break;
+                    case "1000": case "2000": case "5000": interval = int.Parse(message); break;
+                    default:
+                        if (message.StartsWith("csv:") && message.Length < 4_000_000)
+                            BeginInvoke(() => SaveReport(message[4..]));
+                        break;
+                }
+            };
+            web.NavigateToString(Page());
+        }
+        catch (Exception ex)
+        {
+            if (exiting) return;
+            MessageBox.Show(this, "Проверьте установку Microsoft Edge WebView2 Runtime.\n" + ex.Message, "Не удалось открыть Pulse", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Close();
+        }
+    }
+    void SaveReport(string csv)
+    {
+        using var dialog = new SaveFileDialog { Filter = "Таблица CSV|*.csv", FileName = $"Pulse-{DateTime.Now:yyyyMMdd-HHmmss}.csv", DefaultExt = "csv" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try { File.WriteAllText(dialog.FileName, csv, new UTF8Encoding(true)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Ошибка сохранения"); }
+    }
+    void Send(object message)
+    {
+        if (stop.IsCancellationRequested) return;
+        string json = JsonSerializer.Serialize(message);
+        BeginInvoke(() => { if (!exiting) browser.CoreWebView2.PostWebMessageAsJson(json); });
+    }
+    async Task Poll()
+    {
+        try
+        {
+            using var sensors = new Sensors();
+            sensors.Open();
+            while (!stop.IsCancellationRequested)
+            {
+                var start = Environment.TickCount64;
+                if (!paused)
+                {
+                    try { var snapshot = sensors.Read(); if (!paused) Send(snapshot); }
+                    catch (Exception) { Send(new { error = "Ошибка чтения датчиков. Повторяем опрос…" }); }
+                }
+                await Task.Delay(paused ? 200 : (int)Math.Max(50, interval - (Environment.TickCount64 - start)), stop.Token);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { if (!stop.IsCancellationRequested) Send(new { error = "Не удалось запустить мониторинг. Перезапустите Pulse." }); }
+    }
+    async void ClosingDashboard(object? sender, FormClosingEventArgs e)
+    {
+        if (exiting) return;
+        exiting = true;
+        stop.Cancel();
+        if (reader == null || reader.IsCompleted) return;
+        e.Cancel = true;
+        Hide();
+        await Task.Yield();
+        await Task.WhenAny(reader, Task.Delay(4000));
+        Close();
+    }
+}
