@@ -1,0 +1,79 @@
+name: Pulse Windows
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test UI and build Windows x64
+    if: github.ref == 'refs/heads/dev'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install UI test dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m playwright install chromium
+
+      - name: Generate the demo
+        run: python demo.py
+
+      - name: Test the UI
+        run: python test_ui.py
+
+      - name: Publish for Windows x64
+        run: dotnet publish Pulse.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish
+
+      - name: Check standalone Windows startup
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifacts/standalone
+          Copy-Item artifacts/publish/Pulse.exe artifacts/standalone/
+          $exe = (Resolve-Path artifacts/standalone/Pulse.exe).Path
+          foreach ($mode in @('--basic', '--licenses', 'default')) {
+            $params = @{ FilePath = $exe; PassThru = $true; WorkingDirectory = (Split-Path $exe) }
+            if ($mode -ne 'default') { $params.ArgumentList = $mode }
+            $app = Start-Process @params
+            try {
+              $limit = (Get-Date).AddSeconds(45)
+              do {
+                Start-Sleep -Milliseconds 500
+                $app.Refresh()
+                if ($app.HasExited) { throw "Pulse exited early in $mode mode" }
+              } until ($app.MainWindowTitle.StartsWith('Pulse') -or (Get-Date) -gt $limit)
+              if (!$app.MainWindowTitle.StartsWith('Pulse')) { throw "No Pulse window in $mode mode" }
+              Start-Sleep -Seconds 5
+              $app.Refresh()
+              if ($app.HasExited -or !$app.Responding) { throw "Pulse unresponsive in $mode mode" }
+              Write-Host "$mode - $($app.MainWindowTitle)"
+            } finally {
+              if (!$app.HasExited) {
+                $null = $app.CloseMainWindow()
+                if (!$app.WaitForExit(10000)) { $app.Kill() }
+              }
+            }
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-Windows-x64
+          path: artifacts/standalone/Pulse.exe
+          if-no-files-found: error
+          retention-days: 14
