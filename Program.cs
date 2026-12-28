@@ -12,13 +12,28 @@ static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
+        if (Environment.GetCommandLineArgs().Contains("--licenses"))
+        {
+            var assembly = Assembly.GetExecutingAssembly();
+            var text = new StringBuilder();
+            foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("Pulse.licenses.")).Order())
+            {
+                using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
+                text.AppendLine(name["Pulse.licenses.".Length..]).AppendLine(reader.ReadToEnd()).AppendLine();
+            }
+            using var form = new Form { Text = "Pulse — Лицензии", ClientSize = new Size(800, 600) };
+            form.Controls.Add(new RichTextBox { ReadOnly = true, Dock = DockStyle.Fill, Text = text.ToString() });
+            Application.Run(form);
+            return;
+        }
         Application.Run(new Dashboard());
     }
 }
 
 sealed class Dashboard : Form
 {
-    readonly WebView2 browser = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(15, 16, 19), AllowExternalDrop = false };
+    WebView2? browser;
+    BasicView? basic;
     readonly CancellationTokenSource stop = new();
     volatile bool paused;
     volatile int interval = 1000;
@@ -29,12 +44,12 @@ sealed class Dashboard : Form
     {
         Text = "Pulse — Мониторинг компьютера";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        BackColor = browser.DefaultBackgroundColor;
+        BackColor = Color.FromArgb(15, 16, 19);
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
         ClientSize = new Size(Math.Min(area.Width - 40, (int)(1280 * DeviceDpi / 96.0)), Math.Min(area.Height - 80, (int)(850 * DeviceDpi / 96.0)));
         MinimumSize = new Size(500, 460);
-        Controls.Add(browser);
+
         Shown += Initialize;
         FormClosing += ClosingDashboard;
     }
@@ -57,14 +72,21 @@ sealed class Dashboard : Form
     {
         try
         {
-            // A self-contained build extracts the native loader alongside the runtime.
+            if (Environment.GetCommandLineArgs().Contains("--basic"))
+            {
+                StartBasic();
+                return;
+            }
+            // The single-file host extracts the native loader, but CoreCLR itself is statically linked.
             var folders = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string)?.Split(Path.PathSeparator);
-            var loader = folders?.FirstOrDefault(dir => Path.IsPathFullyQualified(dir) && File.Exists(Path.Combine(dir, "coreclr.dll")) && File.Exists(Path.Combine(dir, "WebView2Loader.dll")));
+            var loader = folders?.FirstOrDefault(dir => Path.IsPathFullyQualified(dir) && File.Exists(Path.Combine(dir, "WebView2Loader.dll")));
             if (loader != null) CoreWebView2Environment.SetLoaderDllFolderPath(loader);
             var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseMonitor", "WebView2");
-            var env = await CoreWebView2Environment.CreateAsync(null, profile);
+            var env = await CoreWebView2Environment.CreateAsync(null, profile).WaitAsync(TimeSpan.FromSeconds(15), stop.Token);
             if (exiting) return;
-            await browser.EnsureCoreWebView2Async(env);
+            browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor, AllowExternalDrop = false };
+            Controls.Add(browser);
+            await browser.EnsureCoreWebView2Async(env).WaitAsync(TimeSpan.FromSeconds(15), stop.Token);
             if (exiting) return;
             var web = browser.CoreWebView2;
             web.Settings.AreDevToolsEnabled = false;
@@ -90,14 +112,32 @@ sealed class Dashboard : Form
                         break;
                 }
             };
+            web.NavigationCompleted += (_, e) =>
+            {
+                if (!e.IsSuccess && !exiting) BeginInvoke(StartBasic);
+            };
             web.NavigateToString(Page());
+            // If the web page cannot complete the ready handshake, keep the monitor usable.
+            await Task.Delay(TimeSpan.FromSeconds(10), stop.Token);
+            if (reader == null) StartBasic();
         }
         catch (Exception ex)
         {
             if (exiting) return;
-            MessageBox.Show(this, "Проверьте установку Microsoft Edge WebView2 Runtime.\n" + ex.Message, "Не удалось открыть Pulse", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            Close();
+            System.Diagnostics.Debug.WriteLine(ex);
+            StartBasic();
         }
+    }
+    void StartBasic()
+    {
+        if (exiting || basic != null) return;
+        browser?.Dispose();
+        browser = null;
+        paused = false;
+        Text = "Pulse — Базовый режим";
+        basic = new BasicView();
+        Controls.Add(basic);
+        reader ??= Task.Run(Poll);
     }
     void SaveReport(string csv)
     {
@@ -110,7 +150,12 @@ sealed class Dashboard : Form
     {
         if (stop.IsCancellationRequested) return;
         string json = JsonSerializer.Serialize(message);
-        BeginInvoke(() => { if (!exiting) browser.CoreWebView2.PostWebMessageAsJson(json); });
+        BeginInvoke(() =>
+        {
+            if (exiting) return;
+            if (basic != null) basic.ShowSnapshot(json);
+            else browser?.CoreWebView2.PostWebMessageAsJson(json);
+        });
     }
     async Task Poll()
     {

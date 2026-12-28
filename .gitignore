@@ -1,0 +1,40 @@
+# .NET and packages
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+*.nupkg
+*.exe
+*.dll
+*.pdb
+*.zip
+*.exe.WebView2/
+
+# Editors and OS
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Python, tests and local exports
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+test-results/
+Pulse-Demo.html
+Pulse-*.csv
+*.log
+
+# Local credentials and signing files
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem

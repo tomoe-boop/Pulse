@@ -15,9 +15,11 @@
 
 ## Запуск
 
-1. На вкладке **Actions** откройте успешный запуск **Pulse Windows**.
-2. В разделе **Artifacts** скачайте **Pulse-Windows-x64** и распакуйте архив. Для скачивания войдите в GitHub.
-3. Откройте **Pulse.exe**. Приложение собрано со средой .NET. Для интерфейса нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Сохраните **Pulse.exe** в удобной папке и откройте двойным щелчком. Файл содержит среду .NET, библиотеки, интерфейс и лицензионные уведомления. Отдельная установка Pulse не требуется.
+
+Для графиков используется [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Если WebView2 недоступен, Pulse автоматически откроет базовое окно с показаниями ЦП, ГП и ОЗУ. Команда `Pulse.exe --basic` открывает это окно сразу. Команда `Pulse.exe --licenses` показывает лицензии.
+
+После успешной сборки в GitHub Actions откройте **Pulse Windows → Artifacts → Pulse-Windows-x64**. GitHub упаковывает файл в ZIP. Извлеките из него `Pulse.exe`.
 
 Сборка не подписана. Данные об оборудовании обрабатываются локально. История сбрасывается при выходе.
 
@@ -33,7 +35,7 @@
 dotnet publish Pulse.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish
 ```
 
-Готовый файл появится в `artifacts/publish/Pulse.exe`. Для распространения добавьте к нему каталог `licenses` и файл `docs/README.txt`.
+Готовый файл появится в `artifacts/publish/Pulse.exe`. Все необходимые для базового запуска компоненты входят в этот файл.
 
 ## Проверка интерфейса
 
