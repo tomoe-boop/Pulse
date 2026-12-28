@@ -47,7 +47,8 @@ internal static class Cleanup
 
     internal static void OfferDownloads(RegistryKey key, string directory)
     {
-        var known = new HashSet<string>(Portable) { key.GetValue("AppHash") as string, key.GetValue("SetupHash") as string };
+        var known = new HashSet<string>(Portable);
+        known.UnionWith(key.GetValue("DownloadHashes") as string[] ?? Array.Empty<string>());
         var matches = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         void Inspect(string path)
         {
@@ -55,7 +56,7 @@ internal static class Cleanup
                 Same(path, Path.Combine(directory, App)) || Same(path, Path.Combine(directory, Remover))) return;
             try
             {
-                if (!File.Exists(path) || Linked(path) || new FileInfo(path).Length > 110 * 1024 * 1024) return;
+                if (matches.ContainsKey(path) || !File.Exists(path) || Linked(path) || new FileInfo(path).Length > 110 * 1024 * 1024) return;
                 var ext = Path.GetExtension(path);
                 if (!Same(ext, ".exe") && !Same(ext, ".zip")) return;
                 var hash = Digest(path);
@@ -64,7 +65,7 @@ internal static class Cleanup
             }
             catch (Exception) { /* An unknown, locked or invalid download is left untouched. */ }
         }
-        Inspect(key.GetValue("SetupPath") as string);
+        foreach (var source in key.GetValue("SetupPaths") as string[] ?? Array.Empty<string>()) Inspect(source);
         try
         {
             SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero, out string downloads);

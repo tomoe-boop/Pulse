@@ -68,8 +68,8 @@ internal static class SetupSupport
 
     static void SetShortcut(Environment.SpecialFolder folder, string exe, bool create, bool owned)
     {
-        string path = LinkPath(folder);
         if (!owned && !create) return;
+        string path = LinkPath(folder);
         if (File.Exists(path))
         {
             if (!owned || Linked(path) || !Same(Shortcut.Target(path), exe))
@@ -115,6 +115,15 @@ internal static class SetupSupport
                 {
                     Require(update && !Linked(target) && Digest(target) == existing.GetValue(target == exe ? "AppHash" : "UninstallerHash") as string,
                         "В выбранной папке уже есть другой файл. Выберите отдельную папку.\n" + target);
+                    // Windows can sometimes rename a running executable, then cannot remove the backup.
+                    try
+                    {
+                        using var exclusive = File.Open(target, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                    }
+                    catch (IOException)
+                    {
+                        throw new IOException("Закройте все окна Pulse и повторите установку.");
+                    }
                     var backup = target + "." + Guid.NewGuid().ToString("N") + ".bak";
                     File.Move(target, backup);
                     backups.Add(backup);
@@ -155,8 +164,11 @@ internal static class SetupSupport
             key.SetValue("NoRepair", 1);
             key.SetValue("AppHash", appHash);
             key.SetValue("UninstallerHash", removerHash);
-            key.SetValue("SetupPath", source);
-            key.SetValue("SetupHash", installerHash);
+            // Keep earlier installers eligible for confirmed cleanup after an update.
+            var sources = existing?.GetValue("SetupPaths") as string[] ?? Array.Empty<string>();
+            var downloads = existing?.GetValue("DownloadHashes") as string[] ?? Array.Empty<string>();
+            key.SetValue("SetupPaths", sources.Append(source).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+            key.SetValue("DownloadHashes", downloads.Append(appHash).Append(installerHash).Distinct().ToArray());
             var oldBundles = existing?.GetValue("Bundles") as string[] ?? Array.Empty<string>();
             key.SetValue("Bundles", oldBundles.Append(bundle).Distinct().ToArray());
             for (int i = 0; i < Shortcuts.Length; i++) key.SetValue(Shortcuts[i].Flag, requested[i] ? 1 : 0);
@@ -178,7 +190,7 @@ internal static class SetupSupport
 
     static void Remove(string directory, bool silent)
     {
-        Require(IsInstalled(directory), "Путь к установленной копии Pulse не подтверждён. Файлы не удалены.");
+        Require(IsInstalled(directory) && !Linked(directory), "Путь к установленной копии Pulse не подтверждён. Файлы не удалены.");
         var exe = Path.Combine(directory, App);
         bool directoryOwned;
         using (var key = Registry.CurrentUser.OpenSubKey(RegistryPath))

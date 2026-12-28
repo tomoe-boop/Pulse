@@ -97,3 +97,62 @@ $null = New-Item -ItemType Directory -Path $folder
 Install-Pulse 0 0
 Uninstall-Pulse
 Assert-Pulse (Test-Path $folder) 'Pre-existing empty directory was deleted'
+
+# Exercise the real consent prompt on a disposable worker, using a copy of the installer.
+$downloads = Join-Path $env:USERPROFILE 'Downloads'
+$null = New-Item -ItemType Directory -Force -Path $downloads
+$copy = Join-Path $downloads 'Pulse-Setup (1).exe'
+$archive = Join-Path $downloads 'Pulse-Setup-Windows-x64.zip'
+$other = Join-Path $downloads 'Pulse-custom.exe'
+$mixed = Join-Path $downloads 'Pulse-mixed.zip'
+Copy-Item -LiteralPath $setup -Destination $copy
+Set-Content -LiteralPath $other 'preserve this too'
+Compress-Archive -LiteralPath $copy -DestinationPath $archive -CompressionLevel NoCompression
+Compress-Archive -LiteralPath $copy,$other -DestinationPath $mixed -CompressionLevel NoCompression
+$first = Join-Path $env:RUNNER_TEMP 'Previous installer.exe'
+Copy-Item -LiteralPath $setup -Destination $first
+$setup = $first
+$folder = Join-Path $env:RUNNER_TEMP 'Pulse from downloads'
+$exe = Join-Path $folder 'Pulse.exe'
+$remove = Join-Path $folder 'UninstallPulse.exe'
+Install-Pulse 0 0
+$setup = $copy
+Install-Pulse 1 1
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class PulsePrompt {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32.dll")]
+    static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    public static bool Confirm(int helperId) {
+        var dialog = FindWindow("#32770", "Загрузки Pulse");
+        int pid;
+        if (dialog == IntPtr.Zero || GetWindowThreadProcessId(dialog, out pid) == 0 || pid != helperId)
+            return false;
+        var yes = GetDlgItem(dialog, 6);
+        return yes != IntPtr.Zero && PostMessage(yes, 0xF5, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+'@
+Start-Process -FilePath $remove -ArgumentList '/FROMPULSE' -WorkingDirectory $env:RUNNER_TEMP
+$limit = (Get-Date).AddSeconds(30)
+$confirmed = $false
+do {
+    Start-Sleep -Milliseconds 250
+    $helper = Get-Process -Name 'Pulse.SetupSupport' -ErrorAction SilentlyContinue
+    if ($helper -and !$confirmed) { $confirmed = [PulsePrompt]::Confirm($helper.Id) }
+} until (!(Test-Path $key) -or (Get-Date) -gt $limit)
+Assert-Pulse $confirmed 'No download consent prompt'
+foreach ($path in @($first, $copy, $archive, $desktop, $menu, $key, $folder)) {
+    Assert-Pulse (!(Test-Path -LiteralPath $path)) "Leftover after confirmation: $path"
+}
+Assert-Pulse ((Get-Content $other) -eq 'preserve this too') 'Unrecognized download changed'
+Assert-Pulse (Test-Path $mixed) 'Archive with extra content was removed'
+Write-Host 'Download cleanup confirmed, unrelated files and mixed archives preserved.'
