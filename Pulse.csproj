@@ -14,7 +14,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <Company>Pulse</Company>
     <Description>Мониторинг компьютера</Description>

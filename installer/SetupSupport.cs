@@ -35,7 +35,7 @@ internal static class SetupSupport
             Require(directory.Length > 3 && !directory.StartsWith(@"\\") && directory.Length < 225,
                 "Выберите локальную папку с более коротким путём.");
             if (args[0] == "install" && args.Length == 7)
-                Install(directory, args[3], args[4], args[5] == "1", args[6] == "1");
+                Install(directory, args[3], args[4], args[5] == "1", args[6] == "1", silent);
             else if (args[0] == "remove" && args.Length == 3)
                 Remove(directory, silent);
             else throw new ArgumentException("Запустите мастер установки Pulse.");
@@ -66,40 +66,36 @@ internal static class SetupSupport
         return Path.Combine(path, "Pulse.lnk");
     }
 
-    static void SetShortcut(Environment.SpecialFolder folder, string exe, bool create, bool owned)
+    // A registration can outlive either executable. It locates the previous install,
+    // but every existing file must still be verified independently.
+    static string PreviousDirectory(RegistryKey key)
     {
-        if (!owned && !create) return;
-        string path = LinkPath(folder);
-        if (File.Exists(path))
+        string path = (key?.GetValue("InstallLocation") as string)?.Trim().Trim('"');
+        if (string.IsNullOrEmpty(path) || path.Length < 4 || path[1] != ':' || path[2] != '\\') return null;
+        try
         {
-            if (!owned || Linked(path) || !Same(Shortcut.Target(path), exe))
-            {
-                if (create) throw new IOException("Ярлык уже занят другой программой. Снимите соответствующую галочку или переименуйте ярлык.\n" + path);
-                return;
-            }
-            if (!create) File.Delete(path);
-            return;
+            path = Path.GetFullPath(path).TrimEnd('\\');
+            return path.Length > 3 && path.Length < 225 ? path : null;
         }
-        if (!create) return;
-        Shortcut.Create(path, exe);
-        Require(File.Exists(path), "Не удалось создать ярлык " + path);
+        catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is IOException)
+        {
+            return null;
+        }
     }
 
-    static void Install(string directory, string source, string bundle, bool desktop, bool menu)
+    static void Install(string directory, string source, string bundle, bool desktop, bool menu, bool silent)
     {
         Require(!Same(directory, Data) && !directory.StartsWith(Data + @"\", StringComparison.OrdinalIgnoreCase),
             "Нельзя устанавливать Pulse в папку его кэша.");
         using var existing = Registry.CurrentUser.OpenSubKey(RegistryPath);
-        bool update = existing != null;
-        Require(!update || IsInstalled(directory),
-            "Pulse уже установлен. Для переноса удалите предыдущую установку через параметры Windows.");
+        var prior = PreviousDirectory(existing);
+        bool inPlace = Same(directory, prior);
+        bool moving = prior != null && !inPlace;
+        bool priorOwned = (existing?.GetValue("DirectoryOwned") as int?) == 1;
+        string priorExe = prior == null ? null : Path.Combine(prior, App);
         var exe = Path.Combine(directory, App);
         var remover = Path.Combine(directory, Remover);
-        var created = !Directory.Exists(directory);
-        Directory.CreateDirectory(directory);
-        Require(!Linked(directory), "Выберите обычную папку, а не ссылку.");
         var requested = new[] { desktop, menu };
-        var owned = Shortcuts.Select(s => (existing?.GetValue(s.Flag) as int?) == 1).ToArray();
         var rollback = new Stack<Action>();
         var backups = new List<string>();
         var payload = Path.Combine(Staging, App);
@@ -107,38 +103,106 @@ internal static class SetupSupport
         var installerHash = Digest(source);
         var appHash = Digest(payload);
         var removerHash = Digest(Path.Combine(Staging, Remover));
+
+        string ExpectedHash(string name) =>
+            existing?.GetValue(name == App ? "AppHash" : "UninstallerHash") as string;
+
+        // Rename on the same volume so rollback also works for a move between drives.
+        // Unknown files in a registered folder may only be set aside with consent.
+        void Stage(string path, bool keep = false)
+        {
+            string backup = path + "." + Guid.NewGuid().ToString("N") + ".bak";
+            if (keep)
+            {
+                Require(!silent && MessageBox.Show(
+                    "Этот файл отличается от установленной копии Pulse:\n" + path +
+                    "\n\nСохранить его рядом под именем\n" + Path.GetFileName(backup) +
+                    "\nи восстановить Pulse? При отказе установка будет отменена.",
+                    "Восстановление Pulse", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) == DialogResult.Yes,
+                    "Файл не изменён. Выберите другую папку для установки.\n" + path);
+            }
+            try
+            {
+                // A running image can be renamed on Windows but cannot then be deleted.
+                using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                throw new IOException("Закройте все окна Pulse и повторите установку.\n" + path);
+            }
+            File.Move(path, backup);
+            rollback.Push(() => File.Move(backup, path));
+            if (!keep) backups.Add(backup);
+        }
+
+        // Snapshot candidates before creating any files. Two spellings of a path
+        // (e.g. a short DOS alias) must never result in staging a newly copied file.
+        var oldFiles = new List<string>();
+        if (moving && Directory.Exists(prior) && !Linked(prior))
+        {
+            foreach (var name in new[] { App, Remover })
+            {
+                string path = Path.Combine(prior, name);
+                if (File.Exists(path) && !Linked(path)) oldFiles.Add(path);
+            }
+        }
+        bool created = !Directory.Exists(directory);
+        bool relocated = false;
+        Directory.CreateDirectory(directory);
+        Require(!Linked(directory), "Выберите обычную папку, а не ссылку.");
         try
         {
-            foreach (var target in new[] { exe, remover })
+            foreach (var name in new[] { App, Remover })
             {
+                var target = Path.Combine(directory, name);
                 if (File.Exists(target))
                 {
-                    Require(update && !Linked(target) && Digest(target) == existing.GetValue(target == exe ? "AppHash" : "UninstallerHash") as string,
+                    Require(!Linked(target), "Вместо файла обнаружена ссылка. Выберите другую папку.\n" + target);
+                    var digest = Digest(target);
+                    bool matches = Same(digest, ExpectedHash(name));
+                    // Also support a user who manually moved the registered files.
+                    Require(inPlace || (moving && matches && !File.Exists(Path.Combine(prior, name))),
                         "В выбранной папке уже есть другой файл. Выберите отдельную папку.\n" + target);
-                    // Windows can sometimes rename a running executable, then cannot remove the backup.
-                    try
-                    {
-                        using var exclusive = File.Open(target, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-                    }
-                    catch (IOException)
-                    {
-                        throw new IOException("Закройте все окна Pulse и повторите установку.");
-                    }
-                    var backup = target + "." + Guid.NewGuid().ToString("N") + ".bak";
-                    File.Move(target, backup);
-                    backups.Add(backup);
-                    rollback.Push(() => File.Move(backup, target));
+                    Stage(target, keep: !matches);
                 }
-                File.Copy(Path.Combine(Staging, Path.GetFileName(target)), target, false);
+                File.Copy(Path.Combine(Staging, name), target, false);
                 rollback.Push(() => File.Delete(target));
             }
+
+            // Retarget only our own shortcuts. Back up the original .lnk, including
+            // any user-customised properties, until the registration has committed.
             for (int i = 0; i < Shortcuts.Length; i++)
             {
-                int index = i;
-                SetShortcut(Shortcuts[i].Folder, exe, requested[i], owned[i]);
-                if (owned[i] != requested[i])
-                    rollback.Push(() => SetShortcut(Shortcuts[index].Folder, exe, owned[index], requested[index]));
+                bool owned = (existing?.GetValue(Shortcuts[i].Flag) as int?) == 1;
+                if (!owned && !requested[i]) continue;
+                var path = LinkPath(Shortcuts[i].Folder);
+                if (File.Exists(path))
+                {
+                    var target = owned && !Linked(path) ? Shortcut.Target(path) : null;
+                    if (string.IsNullOrEmpty(target) || (!Same(target, priorExe) && !Same(target, exe)))
+                    {
+                        Require(!requested[i], "Ярлык уже занят другой программой. Снимите соответствующую галочку или переименуйте ярлык.\n" + path);
+                        continue;
+                    }
+                    if (requested[i] && Same(target, exe)) continue;
+                    Stage(path);
+                }
+                if (!requested[i]) continue;
+                Shortcut.Create(path, exe);
+                rollback.Push(() => File.Delete(path));
+                Require(File.Exists(path), "Не удалось создать ярлык " + path);
             }
+
+            // Never run the previous uninstaller: it would erase settings, profiles
+            // and caches. Leave unrecognised files and the user's reports in place.
+            foreach (var path in oldFiles)
+            {
+                if (!File.Exists(path) || Linked(path) || !Same(Digest(path), ExpectedHash(Path.GetFileName(path)))) continue;
+                Stage(path);
+                relocated = true;
+            }
+
             var previous = existing?.GetValueNames().ToDictionary(name => name, name => existing.GetValue(name));
             rollback.Push(() =>
             {
@@ -154,7 +218,7 @@ internal static class SetupSupport
             key.SetValue("Publisher", "Pulse");
             key.SetValue("DisplayVersion", version);
             key.SetValue("InstallLocation", directory);
-            key.SetValue("DirectoryOwned", created || (existing?.GetValue("DirectoryOwned") as int?) == 1 ? 1 : 0);
+            key.SetValue("DirectoryOwned", created || (inPlace && priorOwned) ? 1 : 0);
             key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
             key.SetValue("DisplayIcon", $"\"{exe}\",0");
             key.SetValue("UninstallString", $"\"{remover}\"");
@@ -179,7 +243,20 @@ internal static class SetupSupport
             if (created) DeleteIfEmpty(directory);
             throw;
         }
-        foreach (var backup in backups) File.Delete(backup);
+        // A locked backup or an open old directory must not invalidate a committed installation.
+        foreach (var backup in backups)
+        {
+            try { File.Delete(backup); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                if (!silent) MessageBox.Show("Pulse установлен. Не удалось удалить резервную копию:\n" + backup, "Pulse");
+            }
+        }
+        if (relocated && priorOwned)
+        {
+            try { DeleteIfEmpty(prior); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Debug.WriteLine(ex.Message); }
+        }
     }
 
     internal static void DeleteIfEmpty(string directory)
@@ -218,7 +295,11 @@ internal static class SetupSupport
                 }
             }
             foreach (var item in Shortcuts)
-                if ((key.GetValue(item.Flag) as int?) == 1) SetShortcut(item.Folder, exe, false, true);
+            {
+                if ((key.GetValue(item.Flag) as int?) != 1) continue;
+                var path = LinkPath(item.Folder);
+                if (File.Exists(path) && !Linked(path) && Same(Shortcut.Target(path), exe)) File.Delete(path);
+            }
             if (!silent) Cleanup.OfferDownloads(key, directory);
             File.Delete(Path.Combine(directory, Remover));
         }

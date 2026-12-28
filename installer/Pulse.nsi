@@ -10,8 +10,6 @@ RequestExecutionLevel user
 !define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor"
 Name "Pulse"
 OutFile "..\artifacts\Pulse-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\Pulse"
-InstallDirRegKey HKCU "${UninstallKey}" "InstallLocation"
 BrandingText "Pulse  ${VERSION}   ·   Windows x64"
 SetCompressor zlib
 SetCompress auto
@@ -34,7 +32,7 @@ VIAddVersionKey "LegalCopyright" "Pulse"
 !define MUI_WELCOMEPAGE_TITLE "Установка Pulse"
 !define MUI_WELCOMEPAGE_TEXT "Следите за температурой и нагрузкой компьютера в реальном времени.$\r$\n$\r$\nВы сможете выбрать папку установки и расположение ярлыков. Pulse будет доступен вашей учётной записи Windows.$\r$\n$\r$\nПеред обновлением закройте запущенные копии Pulse."
 !insertmacro MUI_PAGE_WELCOME
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Выберите папку для Pulse. Для установки нужны права записи в эту папку. Другие файлы в ней сохранятся."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Для обновления или восстановления оставьте прежнюю папку. Для переноса выберите другую папку с правами записи. Ваши настройки и отчёты сохранятся."
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom ShortcutsPage SaveOptions
 !insertmacro MUI_PAGE_INSTFILES
@@ -58,6 +56,7 @@ Var MenuOption
 Var DesktopBox
 Var MenuBox
 Var UiMode
+Var PreviousFolder
 
 Function .onInit
   SetRegView 64
@@ -73,6 +72,20 @@ Function .onInit
     SetErrorLevel 1
     Abort
   ${EndIf}
+  ; InstallDirRegKey runs before SetRegView. Read the helper's registry view
+  ; explicitly and respect a non-empty /D override supplied by the caller.
+  ReadRegStr $PreviousFolder HKCU "${UninstallKey}" "InstallLocation"
+  ${If} $INSTDIR == ""
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Pulse"
+    StrCpy $0 $PreviousFolder 2 1
+    ${If} $0 == ":\"
+      StrCpy $0 $PreviousFolder 3
+      ${If} ${FileExists} "$0*.*"
+        StrCpy $INSTDIR "$PreviousFolder"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
   StrCpy $DesktopOption 1
   StrCpy $MenuOption 1
   ReadRegDWORD $0 HKCU "${UninstallKey}" "Desktop"
@@ -120,7 +133,13 @@ Function ShortcutsPage
   ${NSD_CreateCheckbox} 4u 55u 95% 16u "Создать ярлык в меню «Пуск»"
   Pop $MenuBox
   ${NSD_SetState} $MenuBox $MenuOption
-  ${NSD_CreateLabel} 0 94u 100% 18u "Папка установки"
+  StrCpy $0 "Папка установки"
+  ${If} $PreviousFolder == $INSTDIR
+    StrCpy $0 "Обновление или восстановление Pulse в папке"
+  ${ElseIf} $PreviousFolder != ""
+    StrCpy $0 "Новая папка для Pulse"
+  ${EndIf}
+  ${NSD_CreateLabel} 0 94u 100% 18u "$0"
   Pop $0
   ${NSD_CreateLabel} 0 111u 100% 30u "$INSTDIR"
   Pop $0
@@ -130,6 +149,15 @@ FunctionEnd
 Function SaveOptions
   ${NSD_GetState} $DesktopBox $DesktopOption
   ${NSD_GetState} $MenuBox $MenuOption
+  ${If} $PreviousFolder != ""
+  ${AndIf} $PreviousFolder != $INSTDIR
+    ${If} ${FileExists} "$PreviousFolder\Pulse.exe"
+    ${OrIf} ${FileExists} "$PreviousFolder\UninstallPulse.exe"
+      MessageBox MB_YESNO|MB_ICONQUESTION "Перенести Pulse в выбранную папку?$\r$\n$\r$\nПрежняя папка: $PreviousFolder$\r$\nНовая папка: $INSTDIR$\r$\n$\r$\nВаши настройки сохранятся. Отчёты и другие личные файлы останутся в прежней папке." IDYES move
+      Abort
+      move:
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 !macro Support
@@ -161,7 +189,7 @@ Section "Pulse"
   WriteUninstaller "$PLUGINSDIR\UninstallPulse.exe"
   DetailPrint "Установка Pulse в $INSTDIR"
   ClearErrors
-  ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" install "$INSTDIR" "$UiMode" "$EXEPATH" "${BUNDLE}" "$DesktopOption" "$MenuOption"' $0
+  ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" install "$INSTDIR\." "$UiMode" "$EXEPATH" "${BUNDLE}" "$DesktopOption" "$MenuOption"' $0
   !insertmacro CheckResult
 SectionEnd
 

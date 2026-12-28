@@ -44,7 +44,7 @@ jobs:
           $env:MAKENSIS = $compiler
           python installer/build.py
 
-      - name: Test setup, shortcut selection, updates and removal
+      - name: Test setup, shortcuts, repair, relocation and removal
         shell: pwsh
         run: ./tests/installer.ps1
 

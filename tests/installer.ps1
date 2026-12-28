@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Installer tests require a disposable GitHub-hosted runner.'
 }
 $setup = (Resolve-Path 'artifacts/Pulse-Setup.exe').Path
-$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.4'
+$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.4.1'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Pulse.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'
@@ -19,16 +19,14 @@ foreach ($path in @($folder, $key, $desktop, $menu, $profilePath, $preferences))
 function Assert-Pulse([bool]$ok, [string]$message) {
     if (!$ok) { throw $message }
 }
-function Install-Pulse([int]$onDesktop, [int]$inMenu) {
-    $flags = "/S /DESKTOP=$onDesktop /STARTMENU=$inMenu /D=$folder"
-    $proc = Start-Process -FilePath $setup -ArgumentList $flags -Wait -PassThru
-    if ($proc.ExitCode -ne 0) {
-        Get-Content -LiteralPath "$env:TEMP\Pulse-Setup-test.log" -ErrorAction SilentlyContinue
-        throw "Setup failed with exit code $($proc.ExitCode)"
-    }
-    Assert-Pulse ((Get-ItemProperty $key).InstallLocation -eq $folder) 'Wrong installation path'
+function Assert-PulseInstallation([int]$onDesktop, [int]$inMenu) {
+    $registration = Get-ItemProperty $key
+    Assert-Pulse ($registration.InstallLocation -eq $folder) 'Wrong installation path'
+    Assert-Pulse ($registration.DisplayIcon -eq ('"' + $exe + '",0')) 'Wrong application icon path'
     Assert-Pulse ((Get-FileHash $exe).Hash -eq $sourceHash) 'Installed binary differs from published app'
-    Assert-Pulse ((Get-ItemProperty $key).UninstallString -eq ('"' + $remove + '"')) 'Uninstaller not registered'
+    Assert-Pulse ((Get-FileHash $remove).Hash -eq $registration.UninstallerHash) 'Missing or invalid uninstaller'
+    Assert-Pulse ($registration.UninstallString -eq ('"' + $remove + '"')) 'Uninstaller not registered'
+    Assert-Pulse ($registration.QuietUninstallString -eq ('"' + $remove + '" /S')) 'Wrong silent removal path'
     Assert-Pulse ((Test-Path $desktop) -eq [bool]$onDesktop) 'Unexpected desktop shortcut state'
     Assert-Pulse ((Test-Path $menu) -eq [bool]$inMenu) 'Unexpected Start menu shortcut state'
     $shell = New-Object -ComObject Shell.Application
@@ -38,7 +36,16 @@ function Install-Pulse([int]$onDesktop, [int]$inMenu) {
             Assert-Pulse ($item.GetLink.Path -eq $exe) "Invalid target in $path"
         }
     }
-    Write-Host "Install OK, desktop=$onDesktop, start=$inMenu"
+}
+function Install-Pulse([int]$onDesktop, [int]$inMenu, [switch]$UseRegistration) {
+    $flags = if ($UseRegistration) { '/S' } else { "/S /DESKTOP=$onDesktop /STARTMENU=$inMenu /D=$folder" }
+    $proc = Start-Process -FilePath $setup -ArgumentList $flags -Wait -PassThru
+    if ($proc.ExitCode -ne 0) {
+        Get-Content -LiteralPath "$env:TEMP\Pulse-Setup-test.log" -ErrorAction SilentlyContinue
+        throw "Setup failed with exit code $($proc.ExitCode)"
+    }
+    Assert-PulseInstallation $onDesktop $inMenu
+    Write-Host "Install OK, desktop=$onDesktop, start=$inMenu, flags=$flags"
 }
 function Uninstall-Pulse {
     $proc = Start-Process -FilePath $remove -ArgumentList '/S' -WorkingDirectory $env:RUNNER_TEMP -Wait -PassThru
@@ -55,6 +62,17 @@ function Uninstall-Pulse {
     }
 }
 
+# A fresh run without /D uses the normal per-user default.
+$custom = $folder
+$folder = Join-Path $env:LOCALAPPDATA 'Programs\Pulse'
+Assert-Pulse (!(Test-Path $folder)) 'Default install folder already exists'
+$exe = Join-Path $folder 'Pulse.exe'
+$remove = Join-Path $folder 'UninstallPulse.exe'
+Install-Pulse 1 1 -UseRegistration
+Uninstall-Pulse
+$folder = $custom
+$exe = Join-Path $folder 'Pulse.exe'
+$remove = Join-Path $folder 'UninstallPulse.exe'
 Install-Pulse 1 0
 $null = New-Item -Path $preferences
 $prefData = '{"theme":"light","motion":false,"unit":"C","rate":2000}'
@@ -66,12 +84,56 @@ foreach ($field in (Get-Content 'ui/tuning.json' -Raw | ConvertFrom-Json)) {
 $tuningData = ConvertTo-Json -InputObject $tuning -Compress
 Set-ItemProperty -Path $preferences -Name TuningProfile -Value $tuningData
 Install-Pulse 0 1
+Install-Pulse 0 1 -UseRegistration
 Install-Pulse 0 0
 Install-Pulse 1 1
-Assert-Pulse ((Get-ItemProperty $preferences).Preferences -eq $prefData) 'Update reset preferences'
-Assert-Pulse ((Get-ItemProperty $preferences).TuningProfile -eq $tuningData) 'Update reset tuning profile'
 $testReport = Join-Path $folder 'Report.csv'
 Set-Content -LiteralPath $testReport 'preserve this'
+
+# A conflicting destination must not replace the original installation or the unrelated executable.
+$conflict = Join-Path $env:RUNNER_TEMP 'Occupied Pulse folder'
+$null = New-Item -ItemType Directory -Path $conflict
+$foreign = Join-Path $conflict 'Pulse.exe'
+Set-Content -LiteralPath $foreign 'unrelated binary'
+$foreignHash = (Get-FileHash $foreign).Hash
+$log = Join-Path $env:TEMP 'Pulse-Setup-test.log'
+Assert-Pulse (!(Test-Path $log)) 'Unexpected error before conflict test'
+$rejected = Start-Process -FilePath $setup -ArgumentList "/S /DESKTOP=0 /STARTMENU=0 /D=$conflict" -Wait -PassThru
+Assert-Pulse ($rejected.ExitCode -ne 0) 'Setup accepted a foreign Pulse.exe'
+if (Test-Path $log) { Remove-Item -LiteralPath $log }
+Assert-Pulse ((Get-FileHash $foreign).Hash -eq $foreignHash) 'Foreign Pulse.exe changed'
+Assert-Pulse (!(Test-Path "$conflict\UninstallPulse.exe")) 'Partial installation after rejection'
+Assert-PulseInstallation 1 1
+
+# Replacing an unrecognised uninstaller requires consent. The in-place
+# update must roll back even though the first executable has already been staged.
+Set-Content -LiteralPath $remove 'unrecognised file'
+$rejected = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+Assert-Pulse ($rejected.ExitCode -ne 0) 'Changed file replaced without confirmation'
+if (Test-Path $log) { Remove-Item -LiteralPath $log }
+Assert-Pulse ((Get-Content $remove) -eq 'unrecognised file') 'Original file lost'
+Assert-Pulse ((Get-FileHash $exe).Hash -eq $sourceHash) 'Application not restored after rollback'
+Assert-Pulse (@(Get-ChildItem -LiteralPath $folder -Filter '*.bak').Count -eq 0) 'Rollback left a backup'
+
+# Simulate a missing uninstaller, then a stale registration with both executables missing.
+Remove-Item -LiteralPath $remove
+Install-Pulse 1 1 -UseRegistration
+Remove-Item -LiteralPath $exe,$remove
+Install-Pulse 1 1 -UseRegistration
+
+$prior = $folder
+$folder = Join-Path $env:RUNNER_TEMP 'Перенос Pulse'
+$exe = Join-Path $folder 'Pulse.exe'
+$remove = Join-Path $folder 'UninstallPulse.exe'
+Install-Pulse 1 1
+Assert-Pulse (!(Test-Path "$prior\Pulse.exe") -and !(Test-Path "$prior\UninstallPulse.exe")) 'Old binaries left after move'
+Assert-Pulse ((Get-Content $testReport) -eq 'preserve this') 'Moving Pulse damaged the original report'
+Assert-Pulse ((Get-ItemProperty $preferences).Preferences -eq $prefData) 'Update, repair or move reset preferences'
+Assert-Pulse ((Get-ItemProperty $preferences).TuningProfile -eq $tuningData) 'Update, repair or move reset tuning profile'
+Write-Host 'Custom folder reuse, conflict handling, registration repair and relocation OK.'
+
+$newReport = Join-Path $folder 'Another report.csv'
+Set-Content -LiteralPath $newReport 'preserve after removal'
 $installed = Start-Process -FilePath $exe -ArgumentList '--basic' -PassThru
 try {
     $limit = (Get-Date).AddSeconds(30)
@@ -100,6 +162,7 @@ Assert-Pulse (!(Test-Path $preferences)) 'Preferences or tuning profile left beh
 Assert-Pulse (!(Test-Path $profilePath)) 'WebView2 profiles were not removed'
 Assert-Pulse (!(Test-Path $bundle)) 'Native bundle cache was not removed'
 Assert-Pulse ((Get-Content $testReport) -eq 'preserve this') 'Unrelated file changed'
+Assert-Pulse ((Get-Content $newReport) -eq 'preserve after removal') 'Uninstaller changed an unrelated file'
 Assert-Pulse (Test-Path $setup) 'Silent operation removed the download without consent'
 Write-Host 'Uninstaller removed app, shortcuts, profiles, native cache and registry, preserving unrelated files.'
 
