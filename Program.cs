@@ -42,6 +42,8 @@ sealed class Dashboard : Form
     Task? reader;
     bool exiting;
     bool restarting;
+    bool cleaning;
+    Preferences preferences = Preferences.Load();
     static readonly string AppDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
     static bool Installed => string.Equals(Environment.ProcessPath, Path.Combine(AppDirectory, Installation.App),
         StringComparison.OrdinalIgnoreCase) && Installation.IsInstalled(AppDirectory);
@@ -58,7 +60,11 @@ sealed class Dashboard : Form
     {
         Text = "Pulse — Мониторинг компьютера";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        BackColor = Color.FromArgb(15, 16, 19);
+        interval = preferences.Rate;
+        BackColor = ColorTranslator.FromHtml(preferences.Theme switch
+        {
+            "light" => "#f2f4f8", "ocean" => "#091624", "plum" => "#191320", _ => "#0f1014"
+        });
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
         ClientSize = new Size(Math.Min(area.Width - 40, (int)(1280 * DeviceDpi / 96.0)), Math.Min(area.Height - 80, (int)(850 * DeviceDpi / 96.0)));
@@ -74,12 +80,13 @@ sealed class Dashboard : Form
         s.CopyTo(bytes);
         return bytes.ToArray();
     }
-    static string Page()
+    string Page()
     {
         static string Read(string name) => Encoding.UTF8.GetString(Resource(name));
         var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"));
         foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "manrope.ttf" })
             page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
+        page = page.Replace("/*PREFS*/", "window.pulseSettings=" + preferences.ToJson() + ";");
         return Installed ? page.Replace("<body>", "<body data-installed>") : page;
     }
     async void Initialize(object? sender, EventArgs args)
@@ -129,8 +136,11 @@ sealed class Dashboard : Form
                     case "restart": BeginInvoke(() => Restart(false)); break;
                     case "elevate": BeginInvoke(() => Restart(true)); break;
                     case "resume": paused = false; break;
-                    case "1000": case "2000": case "5000": interval = int.Parse(message); break;
+                    case "clean-memory": BeginInvoke(async () => await CleanMemoryAsync(false)); break;
                     default:
+                        if (message.StartsWith("prefs:", StringComparison.Ordinal) && message.Length <= 262 &&
+                            Preferences.Parse(message[6..]) is { } prefs)
+                            ChangePreferences(prefs);
                         if (message.StartsWith("csv:") && message.Length < 4_000_000)
                             BeginInvoke(() => SaveReport(message[4..]));
                         break;
@@ -159,10 +169,43 @@ sealed class Dashboard : Form
         browser = null;
         paused = false;
         Text = "Pulse — Базовый режим";
-        basic = new BasicView(OpenPawnIo, Restart, Installed ? Uninstall : null);
+        basic = new BasicView(OpenPawnIo, Restart, Installed ? Uninstall : null,
+            () => CleanMemoryAsync(true), preferences.Theme, theme => ChangePreferences(preferences with { Theme = theme }), preferences.Unit);
         Controls.Add(basic);
         reader ??= Task.Run(Poll);
     }
+    void ChangePreferences(Preferences next)
+    {
+        preferences = next;
+        interval = next.Rate;
+        if (next.Save()) return;
+        const string message = "Не удалось сохранить настройки. Они будут действовать до закрытия Pulse.";
+        if (basic != null) MessageBox.Show(this, message, "Pulse");
+        else browser?.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "preferences-error", message }));
+    }
+
+    async Task CleanMemoryAsync(bool fromBasic)
+    {
+        if (cleaning || exiting || restarting) return;
+        // The WebView has its own confirmation dialog. In basic mode use the native equivalent.
+        if (fromBasic && MessageBox.Show(this,
+                "Запросить у Windows очистку памяти Pulse и свёрнутых приложений? Программы останутся открытыми. " +
+                "Эффект временный. При возврате в приложения возможна небольшая задержка.",
+                "Очистить ОЗУ?", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        cleaning = true;
+        MemoryCleanResult result;
+        try { result = await MemoryCleaner.CleanAsync(); }
+        catch (Exception) { result = new(false, "Не удалось очистить ОЗУ. Повторите попытку позже."); }
+        finally { cleaning = false; }
+        if (exiting || IsDisposed) return;
+        if (basic != null)
+            MessageBox.Show(this, result.Message, "Очистка ОЗУ", MessageBoxButtons.OK,
+                result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        else browser?.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(
+            new { type = "memory-clean", success = result.Success, message = result.Message }));
+    }
+
     void Uninstall()
     {
         if (exiting || restarting) return;

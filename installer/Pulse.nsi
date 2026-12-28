@@ -32,7 +32,7 @@ VIAddVersionKey "LegalCopyright" "Pulse"
 !define MUI_HEADERIMAGE_BITMAP "header.bmp"
 !define MUI_HEADERIMAGE_UNBITMAP "header.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Установка Pulse"
-!define MUI_WELCOMEPAGE_TEXT "Следите за температурой и загрузкой компьютера в реальном времени.$\r$\n$\r$\nВы сможете выбрать папку установки и расположение ярлыков. Pulse будет доступен вашей учётной записи Windows.$\r$\n$\r$\nПеред обновлением закройте запущенные копии Pulse."
+!define MUI_WELCOMEPAGE_TEXT "Следите за температурой и нагрузкой компьютера в реальном времени.$\r$\n$\r$\nВы сможете выбрать папку установки и расположение ярлыков. Pulse будет доступен вашей учётной записи Windows.$\r$\n$\r$\nПеред обновлением закройте запущенные копии Pulse."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Выберите папку для Pulse. Для установки нужны права записи в эту папку. Другие файлы в ней сохранятся."
 !insertmacro MUI_PAGE_DIRECTORY

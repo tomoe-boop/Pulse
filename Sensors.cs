@@ -240,8 +240,8 @@ class Sensors : IDisposable
             rows.Add(new("windows/free", "ram", "Windows", "Свободно памяти", "Data", total - used));
         }
         foreach (var v in volumes) rows.Add(new("windows/disk/" + v.name, "disk", "Диск " + v.name, "Занято места", "Data", v.used));
-        rows.Insert(0, new("windows/ram", "ram", "Windows", "Загрузка ОЗУ", "Load", ramLoad));
-        rows.Insert(0, new("windows/cpu", "cpu", "Windows", "Загрузка ЦП", "Load", cpuLoad));
+        rows.Insert(0, new("windows/ram", "ram", "Windows", "Нагрузка ОЗУ", "Load", ramLoad));
+        rows.Insert(0, new("windows/cpu", "cpu", "Windows", "Нагрузка ЦП", "Load", cpuLoad));
         rows.Add(new("windows/down", "net", "Windows", "Приём", "Mbps", down));
         rows.Add(new("windows/up", "net", "Windows", "Отправка", "Mbps", up));
         return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };

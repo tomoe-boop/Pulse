@@ -3,14 +3,17 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <TargetFramework Condition="'$(OS)' == 'Windows_NT'">net10.0-windows</TargetFramework>
+    <UseWindowsForms Condition="'$(TargetFramework)' == 'net10.0-windows'">true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../MemoryCleaner.cs" Link="MemoryCleaner.cs" />
     <Compile Include="../Temperatures.cs" Link="Temperatures.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Compile Include="../Preferences.cs" Link="Preferences.cs" />
     <Compile Include="../SensorAccess.cs" Link="SensorAccess.cs" />
     <Compile Include="../Sensors.cs" Link="Sensors.cs" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />

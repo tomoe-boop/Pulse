@@ -1,6 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ broom:'M14 10 21 3m-9 5 4 4-2 2-4-4zM10 10c-1 3-4 4-8 4 2 5 7 8 13 7-1-2-2-4-1-7m-6 2 2 4',
+ check:'m5 12 4 4L19 6',
+ spin:'M21 12a9 9 0 1 1-9-9',
  trash:'M3 6h18M9 6V3h6v3m-10 0 1 14h12l1-14M10 10v6m4-6v6',
  external:'M14 4h6v6m0-6-9 9M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -31,6 +34,41 @@ const groups={all:'Все датчики',cpu:'Процессор',gpu:'Виде
 const art={cpu:'@@cpu.webp@@',gpu:'@@gpu.webp@@',ram:'@@ram.webp@@'};const keys=['cpu','gpu','ram'],short={cpu:'ЦП',gpu:'ГП',ram:'ОЗУ'};
 const hidden=new Set(),stats=new Map();
 let data={},points=[],page='home',paused=false,metric='Load',unit='C',timer,hover=null,rate=1000;
+const root=document.documentElement;
+const themes={graphite:'Графит',light:'Светлая',ocean:'Океан',plum:'Слива'};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let saved=window.pulseSettings;
+if(demo){
+ try{saved=JSON.parse(localStorage.getItem('pulse.prefs'))}catch{}
+}
+let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
+let motion=saved?.motion!==false;
+rate=[1000,2000,5000].includes(saved?.rate)?saved.rate:1000;
+unit=saved?.unit==='F'?'F':'C';
+$('themes').innerHTML=Object.entries(themes).map(([k,name])=>
+ '<button data-choice="'+k+'"><span class="preview" data-theme="'+k+'"><span></span>'+icon('check')+'</span>'+name+'</button>'
+).join('');
+function applyAppearance(){
+ root.dataset.theme=theme;
+ root.dataset.motion=motion&&!reduced.matches?'on':'off';
+ $('motion').checked=motion&&!reduced.matches;
+ $('motion').disabled=reduced.matches;
+ $('motion').parentElement.firstElementChild.textContent=reduced.matches?'Анимации отключены в системе':'Анимации';
+ all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
+}
+function savePrefs(){
+ const json=JSON.stringify({theme,motion,rate,unit});
+ if(host)send('prefs:'+json);
+ if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
+}
+applyAppearance();
+reduced.addEventListener('change',applyAppearance);
+$('motion').onchange=e=>{motion=e.target.checked;applyAppearance();savePrefs()};
+$('rate').value=String(rate);
+all('[data-unit]').forEach(btn=>btn.classList.toggle('active',btn.dataset.unit===unit));
+function revealChart(){
+ if(root.dataset.motion==='on')$('chart').animate([{opacity:.25,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:280,easing:'ease-out'});
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const valid=Number.isFinite,fmt=(n,d=0)=>valid(n)?n.toFixed(d).replace('.',','):'—';
 const val=(n,s,d=0)=>valid(n)?fmt(n,d)+' '+s:'—';
@@ -40,11 +78,11 @@ const pct=n=>Math.min(100,Math.max(0,n||0));
 function status(text,color){$('status').textContent=text;$('status').style.setProperty('--lamp',color)}
 Object.entries(groups).forEach(([k,label])=>$('group').add(new Option(label,k)));
 $('cards').innerHTML=keys.map(k=>`<article id="${k}" class="component" style="--color:var(--${k})">
-<div class="row"><h2>${icon(k)}${groups[k]}</h2><button class="mini" data-detail="${k}" aria-label="Датчики · ${groups[k]}" title="Открыть датчики">${icon('right')}</button></div>
-<div class="model">Определяем устройство…</div><div class="visual"><img class="art" src="${art[k]}" alt="">
-<div class="temp">—</div></div><div class="row load"><span>Загрузка</span><b>—</b></div>
+<div class="row device"><div class="badge">${icon(k)}</div><div class="identity"><h2>${groups[k]}</h2><div class="model">Определяем устройство…</div></div><button class="mini" data-detail="${k}" aria-label="Датчики · ${groups[k]}" title="Открыть датчики">${icon('right')}</button></div>
+<div class="visual"><img class="art" src="${art[k]}" alt="">
+<div class="temp">—</div></div><div class="row load"><span>Нагрузка</span><b>—</b></div>
 <div class="meter"><span></span></div><div class="stats"></div></article>`).join('');
-$('legend').innerHTML=keys.map(k=>`<button data-line="${k}" style="--color:var(--${k})" aria-pressed="true"><span class="dot"></span>${short[k]}</button>`).join('');
+$('legend').innerHTML=keys.map(k=>`<button data-line="${k}" style="--color:var(--${k})" aria-pressed="true"><span class="dot"></span>${short[k]}<b></b></button>`).join('');
 function stat(i,label,value){return `<div><label>${icon(i)}${label}</label><b>${value}</b></div>`}
 function cards(){
  for(let k of keys){
@@ -53,7 +91,12 @@ function cards(){
   const source=k==='cpu'?'Датчик ЦП':k==='ram'?'Датчик ОЗУ':null;
   child('.temp').title=source?(data.info?.[source]||''):'';
   const display=valid(t)?fmt(t)+'<small>°'+unit+'</small>':data.rows?'<button class="absent" title="Почему нет показаний?" data-help><strong>—</strong>Нет данных ⓘ</button>':'—';
-  if(child('.temp').innerHTML!==display)child('.temp').innerHTML=display;
+  const el=child('.temp');
+  if(el.dataset.value!==display){
+   el.innerHTML=display;el.dataset.value=display;
+   if(valid(t)&&root.dataset.motion==='on')el.animate([{opacity:.78,transform:'translateY(2px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+  }
+  $('legend').querySelector('[data-line="'+k+'"] b').textContent=metric==='Load'?val(load,'%'):val(t,'°'+unit);
   child('.load b').textContent=val(load,'%');
   child('.meter span').style.width=pct(load)+'%';
   child('.stats').innerHTML=k==='ram'?stat('pie','Занято',val(data.used,'ГБ',1))+stat('ram','Свободно',val(valid(data.total)?data.total-data.used:null,'ГБ',1)):
@@ -85,10 +128,10 @@ function draw(){
  const x=t=>l+(r-l)*(t-start)/(end-start),y=n=>b-(b-top)*Math.min(1,Math.max(0,n/ymax));
  const yunit=metric==='Load'?'%':'°';
  let s='',has=false;
- function label(a,z,str,anchor){return `<text x="${a}" y="${z}" fill="#9b9eae" font-size="11.5" text-anchor="${anchor}">${str}</text>`}
+ function label(a,z,str,anchor){return `<text x="${a}" y="${z}" fill="var(--muted)" font-size="11.5" text-anchor="${anchor}">${str}</text>`}
  for(let i=0;i<5;i++){
   const n=ymax*i/4,j=y(n);
-  s+=label(l-11,j+4,Math.round(n)+yunit,'end')+`<path d="M${l} ${j}H${r}" stroke="#35363e" stroke-dasharray="4 4"/>`;
+  s+=label(l-11,j+4,Math.round(n)+yunit,'end')+`<path d="M${l} ${j}H${r}" stroke="var(--grid)" stroke-dasharray="4 4"/>`;
  }
  const ticks=w<450?3:6;
  for(let i=0;i<=ticks;i++){
@@ -102,7 +145,7 @@ function draw(){
   let d='',a,z,v;
   function flush(){
    if(!d)return;
-   s+=`<path d="${d}L${z} ${b}H${a}Z" fill="url(#grad${k})"/><path d="${d}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="${z}" cy="${v}" r="4" fill="${color}" stroke="#1b1c22" stroke-width="1.5"/>`;
+   s+=`<path d="${d}L${z} ${b}H${a}Z" fill="url(#grad${k})"/><path d="${d}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="${z}" cy="${v}" r="4" fill="${color}" stroke="var(--card)" stroke-width="1.5"/>`;
    d='';
   }
   for(const p of pts){
@@ -122,7 +165,7 @@ function draw(){
  if(hover!=null&&pts.length&&hover>=x(pts[0].t)-6&&hover<=r+5){
   const p=pts.reduce((a,p)=>Math.abs(x(p.t)-hover)<Math.abs(x(a.t)-hover)?p:a);
   let u=x(p.t);
-  s+=`<path d="M${u} ${top}V${b}" stroke="#ccc" stroke-opacity=".5" stroke-dasharray="3 4"/>`;
+  s+=`<path d="M${u} ${top}V${b}" stroke="var(--text)" stroke-opacity=".5" stroke-dasharray="3 4"/>`;
   tip.innerHTML=new Date(p.t).toLocaleTimeString('ru-RU')+keys.filter(k=>!hidden.has(k)).map(k=>`<span style="color:var(--${k})">${short[k]}　${val(value(p,k),metric==='Temp'?'°'+unit:'%')}</span>`).join('');
   tip.hidden=false;tip.style.left=(u>w-125?u-tip.offsetWidth-12:u+12)+'px';
  }
@@ -132,7 +175,7 @@ const units={Temperature:'°C',Load:'%',Clock:'МГц',Power:'Вт',Voltage:'В'
 function formatted(row,n){
  return row.kind==='Temperature'?val(temp(n),'°'+unit,1):val(n,units[row.kind]||'',row.kind==='Fan'?0:row.kind==='Voltage'?3:1);
 }
-const types={Temperature:'Температура',Load:'Загрузка',Power:'Мощность',Voltage:'Напряжение',Current:'Ток',Clock:'Частота',Frequency:'Частота',Fan:'Вентилятор',Control:'Регулировка',Throughput:'Скорость',Data:'Объём',SmallData:'Объём',Energy:'Энергия'};
+const types={Temperature:'Температура',Load:'Нагрузка',Power:'Мощность',Voltage:'Напряжение',Current:'Ток',Clock:'Частота',Frequency:'Частота',Fan:'Вентилятор',Control:'Регулировка',Throughput:'Скорость',Data:'Объём',SmallData:'Объём',Energy:'Энергия'};
 function sensorLabel(r){
  return types[r.kind]&&!/[А-Яа-я]/.test(r.name)?types[r.kind]+' · '+r.name:r.name;
 }
@@ -161,6 +204,7 @@ $('restart').onclick=()=>send(data.help?.elevate?'elevate':'restart');
 function update(){
  sensorAccess();
  if(page==='home'){cards();disks();network();draw()}
+ if($('memory').open)memoryUsage();
  if(page==='sensors')table();
  if(page==='system'){
   let info={...data.info,'Процессор':data.cpuName,'Основной ГП':data.gpuName,'Память':data.ramName};
@@ -180,7 +224,7 @@ function accept(d,t=Date.now(),paint=true){
  if(paused)return;
  $('notice').hidden=!d.error&&!d.failures?.length;
  $('notice').textContent=d.error||(d.failures?.length?'Недоступные устройства — '+d.failures.join(', '):'');
- if(d.error){status('Ошибка','#ff804c');gap=true;return}
+ if(d.error){status('Ошибка','var(--danger)');gap=true;return}
  data=d;
  let p={t,down:d.down,up:d.up,gap:gap||t-points.at(-1)?.t>rate*2+1500};
  gap=false;
@@ -189,7 +233,7 @@ function accept(d,t=Date.now(),paint=true){
  collect();
  if(paint){
   $('pause').disabled=$('export').disabled=false;
-  status(demo?'Деморежим':'Мониторинг',demo?'#ffb25a':'#50dca1');
+  status(demo?'Деморежим':'Мониторинг',demo?'var(--demo)':'var(--ok)');
   $('up').textContent=time(d.uptime);update();
  }
 }
@@ -210,10 +254,59 @@ $('pause').onclick=()=>{
  paused=!paused;gap=true;
  $('pause').innerHTML=icon(paused?'play':'pause');
  $('pause').ariaLabel=$('pause').title=paused?'Продолжить':'Приостановить';
- status(paused?(demo?'Демо · пауза':'Пауза'):(demo?'Деморежим':'Мониторинг'),paused||demo?'#ffb25a':'#50dca1');
+ status(paused?(demo?'Демо · пауза':'Пауза'):(demo?'Деморежим':'Мониторинг'),paused||demo?'var(--demo)':'var(--ok)');
  send(paused?'pause':'resume');schedule();
 };
-$('rate').onchange=e=>{rate=+e.target.value;send(String(rate));schedule()};
+$('rate').onchange=e=>{rate=+e.target.value;savePrefs();schedule()};
+
+let cleaning=false,toastTimer;
+function memoryUsage(){
+ $('memoryCaption').textContent=paused?'Занято на паузе':'Занято памяти';
+ $('memoryUsage').textContent=valid(data.used)&&valid(data.total)?fmt(data.used,1)+' из '+fmt(data.total,1)+' ГБ':'—';
+ $('memoryMeter').style.width=pct(data.ramLoad)+'%';
+}
+function cleanResult({success,message}){
+ cleaning=false;
+ $('clean').disabled=false;
+ $('clean').removeAttribute('aria-busy');
+ const output=$('memory').open?$('memoryResult'):$('toast');
+ output.hidden=false;
+ output.dataset.success=String(success);
+ output.textContent=message;
+ if(output===$('toast')){
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>output.hidden=true,7500);
+ }else{
+  $('memoryHint').hidden=true;
+  $('confirmClean').hidden=true;
+  $('cancelClean').textContent='Закрыть';
+  $('cancelClean').focus();
+ }
+}
+$('clean').onclick=()=>{
+ if(cleaning)return;
+ $('toast').hidden=true;
+ $('memoryResult').hidden=!!host;
+ $('memoryResult').removeAttribute('data-success');
+ $('memoryResult').textContent=host?'':'Очистка доступна только в приложении Pulse для Windows.';
+ $('memoryHint').hidden=false;
+ $('cancelClean').textContent=host?'Отмена':'Закрыть';
+ $('confirmClean').hidden=!host;
+ $('confirmClean').disabled=false;
+ $('confirmClean').innerHTML=icon('broom')+'Очистить ОЗУ';
+ memoryUsage();
+ $('memory').showModal();
+};
+$('closeMemory').onclick=$('cancelClean').onclick=()=>$('memory').close();
+$('confirmClean').onclick=()=>{
+ if(!host||cleaning||!$('memory').open)return;
+ cleaning=true;
+ $('clean').disabled=$('confirmClean').disabled=true;
+ $('clean').setAttribute('aria-busy','true');
+ $('confirmClean').innerHTML=icon('spin')+'Очистка…';
+ $('cancelClean').textContent='Скрыть';
+ send('clean-memory');
+};
 if(host&&document.body.hasAttribute('data-installed')){
  $('removal').hidden=false;
  $('uninstall').onclick=()=>send('uninstall');
@@ -222,13 +315,14 @@ $('settings').onclick=()=>$('prefs').showModal();$('close').onclick=()=>$('prefs
 $('export').onclick=save;$('export').ariaLabel='Сохранить отчёт CSV';$('export').title='Сохранить показания всех датчиков в CSV';
 $('query').oninput=$('group').onchange=table;
 $('reset').onclick=()=>{stats.clear();collect();table()};
-$('range').onchange=draw;
+$('range').onchange=()=>{draw();revealChart()};
 $('plot').onpointermove=e=>{hover=e.clientX-$('plot').getBoundingClientRect().left;draw()};
 $('plot').onpointerleave=()=>{hover=null;draw()};
 $('allDisks').onclick=()=>navigate('system');
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
+ if(d.choice){theme=d.choice;applyAppearance();savePrefs()}
  if(d.page)navigate(d.page);
  if(d.detail)navigate('sensors',d.detail);
  if('help' in d)navigate('system');
@@ -237,17 +331,22 @@ document.addEventListener('click',e=>{
   b.classList.toggle('off',hidden.has(d.line));b.setAttribute('aria-pressed',String(!hidden.has(d.line)));draw();
  }
  if(d.metric||d.unit){
-  if(d.metric)metric=d.metric;else unit=d.unit;
+  if(d.metric){metric=d.metric;revealChart()}else{unit=d.unit;savePrefs()}
   [...b.parentNode.children].forEach(el=>el.classList.toggle('active',el===b));update();
  }
 });
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.2.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.3.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
- host.addEventListener('message',e=>accept(e.data));send('ready');
+ host.addEventListener('message',({data:payload})=>{
+  if(payload.type==='memory-clean')cleanResult(payload);
+  else if(payload.type==='preferences-error')$('prefMessage').textContent=payload.message;
+  else accept(payload);
+ });
+ send('ready');
 }else{status('Нет связи','#ff804c');$('notice').hidden=false;$('notice').textContent='Для чтения датчиков откройте Pulse.exe в Windows.'}

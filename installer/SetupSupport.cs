@@ -223,6 +223,16 @@ internal static class SetupSupport
             File.Delete(Path.Combine(directory, Remover));
         }
         Registry.CurrentUser.DeleteSubKey(RegistryPath, false);
+        const string preferences = @"Software\PulseMonitor";
+        using (var settings = Registry.CurrentUser.OpenSubKey(preferences, true))
+        {
+            if (settings != null)
+            {
+                settings.DeleteValue("Preferences", false);
+                if (settings.ValueCount == 0 && settings.SubKeyCount == 0)
+                    Registry.CurrentUser.DeleteSubKey(preferences, false);
+            }
+        }
         if (directoryOwned) DeleteIfEmpty(directory);
     }
 }

@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Test temperature selection and driver diagnostics
+      - name: Test sensors, memory cleanup and preferences
         run: dotnet run --project tests/Temperatures.Tests.csproj -c Release
 
       - name: Publish for Windows x64

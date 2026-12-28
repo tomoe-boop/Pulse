@@ -4,15 +4,16 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Installer tests require a disposable GitHub-hosted runner.'
 }
 $setup = (Resolve-Path 'artifacts/Pulse-Setup.exe').Path
-$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.2'
+$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.3'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Pulse.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'
+$preferences = 'HKCU:\Software\PulseMonitor'
 $profilePath = Join-Path $env:LOCALAPPDATA 'PulseMonitor'
 $exe = Join-Path $folder 'Pulse.exe'
 $remove = Join-Path $folder 'UninstallPulse.exe'
 $sourceHash = (Get-FileHash 'artifacts/publish/Pulse.exe').Hash
-foreach ($path in @($folder, $key, $desktop, $menu, $profilePath)) {
+foreach ($path in @($folder, $key, $desktop, $menu, $profilePath, $preferences)) {
     if (Test-Path -LiteralPath $path) { throw "Expected a clean worker, found $path" }
 }
 function Assert-Pulse([bool]$ok, [string]$message) {
@@ -55,9 +56,13 @@ function Uninstall-Pulse {
 }
 
 Install-Pulse 1 0
+$null = New-Item -Path $preferences
+$prefData = '{"theme":"light","motion":false,"unit":"C","rate":2000}'
+Set-ItemProperty -Path $preferences -Name Preferences -Value $prefData
 Install-Pulse 0 1
 Install-Pulse 0 0
 Install-Pulse 1 1
+Assert-Pulse ((Get-ItemProperty $preferences).Preferences -eq $prefData) 'Update reset preferences'
 $testReport = Join-Path $folder 'Report.csv'
 Set-Content -LiteralPath $testReport 'preserve this'
 $installed = Start-Process -FilePath $exe -ArgumentList '--basic' -PassThru
@@ -84,6 +89,7 @@ $bundleId = (Get-ItemProperty $key).Bundles | Select-Object -First 1
 $bundle = Join-Path ([IO.Path]::GetTempPath()) ".net\Pulse\$bundleId"
 Assert-Pulse (Test-Path -LiteralPath $bundle) "Bundle not extracted to $bundle"
 Uninstall-Pulse
+Assert-Pulse (!(Test-Path $preferences)) 'Preferences left behind'
 Assert-Pulse (!(Test-Path $profilePath)) 'WebView2 profiles were not removed'
 Assert-Pulse (!(Test-Path $bundle)) 'Native bundle cache was not removed'
 Assert-Pulse ((Get-Content $testReport) -eq 'preserve this') 'Unrelated file changed'

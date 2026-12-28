@@ -6,12 +6,18 @@ root=Path(__file__).resolve().parent
 html=(root/'artifacts'/'Pulse-Demo.html').read_text('utf-8')
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=which('chromium'))
-    p=b.new_page(viewport={'width':1280,'height':850}, accept_downloads=True)
+    p=b.new_page(viewport={'width':1280,'height':850}, accept_downloads=True, reduced_motion='no-preference')
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
     p.set_content(html)
     assert p.locator('#status').inner_text()=='Деморежим'
+    assert 'Загрузка' not in p.inner_text('body')
+    assert all(v=='Нагрузка' for v in p.locator('.load span').all_inner_texts())
+    p.click('#clean')
+    assert p.is_visible('#memory') and not p.is_visible('#confirmClean')
+    assert 'Windows' in p.inner_text('#memoryResult')
+    p.click('#cancelClean')
     p.click('#pause')
     old=p.inner_text('#up')
     p.wait_for_timeout(1100)
@@ -40,7 +46,8 @@ with sync_playwright() as pw:
     p.click('[data-page="home"]')
     with p.expect_download(timeout=4000) as export:
         p.click('#export')
-    assert 'Ядро 8' in export.value.path().read_text('utf-8-sig')
+    report=export.value.path().read_text('utf-8-sig')
+    assert 'Ядро 8' in report and 'Нагрузка' in report and 'Загрузка' not in report
     p.click('#pause')
     assert p.inner_text('#status')=='Деморежим'
     print('Demo: chart, pause, units, search, min/max, hardware, CSV OK')
@@ -67,9 +74,39 @@ with sync_playwright() as pw:
     assert "'=example" in p.evaluate('messages.at(-1)')
     p.click('#pause');p.click('#pause');p.click('#settings');p.select_option('#rate','5000')
     assert not p.is_visible('#uninstall')
-    assert p.evaluate('messages.slice(-3)')==['pause','resume','5000']
+    assert p.evaluate('messages.slice(-3,-1)')==['pause','resume']
+    for theme in ['light','ocean','graphite','plum']:
+        p.click(f'[data-choice="{theme}"]')
+        assert p.get_attribute('html','data-theme')==theme
+        assert p.locator('[data-choice][aria-pressed=true]').count()==1
+    p.click('#motion')
+    assert p.get_attribute('html','data-motion')=='off'
+    prefs=p.evaluate('JSON.parse(messages.at(-1).slice(6))')
+    assert prefs=={'theme':'plum','motion':False,'rate':5000,'unit':'C'}
+    p.evaluate("postSample({type:'preferences-error',message:'Ошибка сохранения'})")
+    assert p.inner_text('#prefMessage')=='Ошибка сохранения'
     p.keyboard.press('Escape')
     p.click('[data-page="home"]')
+    p.click('#clean')
+    assert '6,4 из 16,0 ГБ' in p.inner_text('#memoryUsage')
+    p.click('#cancelClean')
+    assert 'clean-memory' not in p.evaluate('messages')
+    p.click('#pause')
+    p.click('#clean')
+    p.click('#confirmClean')
+    assert p.locator('#confirmClean').is_disabled()
+    assert p.evaluate("messages.filter(x=>x==='clean-memory').length")==1
+    p.evaluate("postSample({type:'memory-clean',success:true,message:'Доступно 900 → 950 МБ'})")
+    assert '950 МБ' in p.inner_text('#memoryResult')
+    assert p.inner_text('#status')=='Пауза'
+    p.click('#cancelClean')
+    p.click('#pause')
+    p.click('#clean')
+    p.click('#confirmClean')
+    p.keyboard.press('Escape')
+    p.evaluate("postSample({type:'memory-clean',success:false,message:'Не удалось очистить ОЗУ'})")
+    assert p.is_visible('#toast') and 'Не удалось' in p.inner_text('#toast')
+    assert p.locator('#clean').is_enabled()
     p.evaluate("""window.testData={
       cpuName:'AMD Ryzen',gpuName:'GeForce',ramName:'DDR5',cpuLoad:26,gpuTemp:50,ramTemp:null,cpuTemp:null,
       used:6.4,total:16,uptime:7400,rows:[],driver:{state:'missing',description:'Не найден'},
@@ -93,7 +130,16 @@ with sync_playwright() as pw:
     p.evaluate("postSample({error:'Ошибка чтения'})")
     assert p.inner_text('#notice')=='Ошибка чтения'
     p.goto('about:blank')
-    p.set_content(native.replace('<body>', '<body data-installed>'))
+    restored=native.replace('<body>', '<body data-installed>').replace('/*PREFS*/',
+        'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true};')
+    p.set_content(restored)
+    assert p.get_attribute('html','data-theme')=='ocean'
+    assert p.input_value('#rate')=='2000' and p.get_attribute('[data-unit="F"]','class')=='active'
+    p.emulate_media(reduced_motion='reduce')
+    p.wait_for_selector('html[data-motion=off]',state='attached')
+    assert p.is_disabled('#motion')
+    p.set_viewport_size({'width':500,'height':460})
+    assert p.evaluate('document.body.scrollWidth <= innerWidth')
     p.click('#settings')
     assert p.is_visible('#uninstall') and 'Удалить Pulse с ПК' in p.inner_text('#uninstall')
     p.keyboard.press('Escape')
@@ -102,5 +148,5 @@ with sync_playwright() as pw:
     p.click('#uninstall')
     assert p.evaluate('messages')==['ready','uninstall']
     assert not errors,errors
-    print('Simulated WebView2 bridge: messaging, missing sensors, escaping, export, settings, errors OK')
+    print('WebView2 simulation: sensors, export, theme persistence, motion, RAM confirmation, results and removal OK')
     b.close()

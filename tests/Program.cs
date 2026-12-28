@@ -62,3 +62,41 @@ using (var sensors = new Sensors())
 }
 #endif
 Console.WriteLine($"{checks} temperature selection and driver checks passed");
+
+var minimized = MemoryCleaner.MinimizedOnly([
+    (0, 1, true), (11, 2, true), (11, 3, false), (12, 4, true), (12, 5, true), (13, 6, false)
+]).ToArray();
+Check(minimized.Length == 1 && minimized[0].Id == 12, "Only wholly minimized apps once each");
+Check(!MemoryCleaner.MinimizedOnly([]).Any(), "No windows to trim");
+Check(MemoryCleaner.Summary(500, 300, 0, true).Contains("500 → 300 МБ · Только Pulse"),
+    "Never report a gain if available RAM fell");
+Check(MemoryCleaner.Summary(300, 500, 1, true).EndsWith("— 2"), "Pulse counted once");
+Check(MemoryCleaner.Summary(300, null, 2, false).Contains("недоступен"), "Do not invent an unavailable reading");
+#if WINDOWS
+var prefs = new Preferences("plum", false, "F", 2000);
+Check(Preferences.Parse(prefs.ToJson()) == prefs, "Restore validated preferences");
+Check(Preferences.Parse((prefs with { Rate = 1 }).ToJson()) == null, "Reject unknown rates");
+Check(Preferences.Parse((prefs with { Theme = "<script>" }).ToJson()) == null, "Reject invalid themes");
+Check(Preferences.Parse("broken") == null, "Invalid registry data");
+Console.WriteLine("Settings serialization checks passed");
+// Never touch another application on the test machine.
+Check(MemoryCleaner.AvailableMiB().HasValue, "Windows available RAM before trimming");
+Check(MemoryCleaner.TrimSelf(), "Trim the test process only");
+Check(MemoryCleaner.AvailableMiB().HasValue, "Windows available RAM after trimming");
+using (var owner = System.Security.Principal.WindowsIdentity.GetCurrent())
+using (var self = System.Diagnostics.Process.GetCurrentProcess())
+using (var window = new Form { Text = "Pulse RAM test", ShowInTaskbar = false, WindowState = FormWindowState.Minimized })
+{
+    window.Show();
+    Application.DoEvents();
+    bool TrimTestWindow(uint session) => MemoryCleaner.TryTrim((uint)self.Id, window.Handle, session, owner.User!);
+    Check(!TrimTestWindow(uint.MaxValue), "Skip a different Windows session");
+    Check(TrimTestWindow((uint)self.SessionId), "Trim the minimized test app with owner and session checks");
+    window.WindowState = FormWindowState.Normal;
+    Check(!TrimTestWindow((uint)self.SessionId), "Skip a restored window");
+    Console.WriteLine("Windows minimized and restored window checks passed");
+}
+#else
+Check(!MemoryCleaner.CleanAsync().GetAwaiter().GetResult().Success, "Non-Windows guard");
+#endif
+Console.WriteLine("Memory cleanup checks passed");

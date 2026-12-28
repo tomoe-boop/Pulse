@@ -7,15 +7,18 @@
 <style>/*STYLE*/</style>
 </head>
 <body>
+<script>/*PREFS*/</script>
 <header><div class="wrap bar">
 <div class="brand"><svg viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19H12L18 4L26 32L33 13L36 19H43"/></svg>Pulse</div>
-<nav><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
+<nav aria-label="Разделы"><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
 <div class="tools"><span id="status">Подключение</span><button class="square" id="pause" aria-label="Приостановить" disabled><i data-i="pause"></i></button><button class="square" id="settings" title="Настройки" aria-label="Настройки"><i data-i="gear"></i></button></div>
 </div></header>
 <main class="wrap">
-<div class="heading"><h1 id="title">Обзор системы</h1>
-<div class="actions"><span id="uptime"><i data-i="clock"></i>Время работы <b id="up">—</b></span>
-<button id="export" class="outlined" disabled><i data-i="save"></i><span>Сохранить отчёт</span></button></div></div>
+<div class="heading"><div class="intro"><h1 id="title">Обзор системы</h1>
+<span id="uptime"><i data-i="clock"></i>Время работы <b id="up">—</b></span></div>
+<div class="actions">
+<button id="export" class="outlined" disabled><i data-i="save"></i><span>Сохранить отчёт</span></button>
+<button id="clean" class="primary"><i data-i="broom"></i><span>Очистить ОЗУ</span></button></div></div>
 <div id="notice" hidden></div>
 <aside id="access" hidden>
 <i data-i="temp"></i>
@@ -26,7 +29,7 @@
 <div class="grid" id="cards"></div>
 <div class="grid bottom">
 <article class="chart">
-<div class="row"><h2><i data-i="chart"></i>История</h2><div class="controls"><div class="toggle"><button class="active" data-metric="Load">Загрузка</button><button data-metric="Temp">Температура</button></div>
+<div class="row"><h2><i data-i="chart"></i>История</h2><div class="controls"><div class="toggle"><button class="active" data-metric="Load">Нагрузка</button><button data-metric="Temp">Температура</button></div>
 <label class="select"><select id="range" aria-label="Период графика"><option value="60">1 мин</option><option value="300">5 мин</option><option value="900">15 мин</option></select><i data-i="chevron"></i></label></div></div>
 <div id="legend"></div>
 <div id="plot"><svg id="chart" role="img" aria-label="История показаний"></svg><div id="tip" hidden></div></div>
@@ -51,14 +54,30 @@
 <p>Прочерк означает, что нет показания. Некоторые модули памяти не оснащены термодатчиком. При наличии данных Pulse также использует показания запущенных LibreHardwareMonitor и Open Hardware Monitor.</p></article></div>
 </div></section>
 </main>
-<dialog id="prefs"><div class="row"><h2><i data-i="gear"></i>Настройки</h2><button aria-label="Закрыть" class="square" id="close"><i data-i="x"></i></button></div>
+<dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><h2 id="prefsTitle"><i data-i="gear"></i>Настройки</h2><button aria-label="Закрыть" class="square" id="close"><i data-i="x"></i></button></div>
+<div class="themes">
+<h3>Тема оформления</h3>
+<div id="themes" role="group" aria-label="Тема оформления"></div>
+</div>
+<label class="option" for="motion"><span>Анимации</span><input id="motion" role="switch" type="checkbox" checked></label>
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
-<p>Настройки действуют до закрытия приложения. История за последние 15 минут хранится в памяти.</p>
-<p id="about">Pulse 1.2.0 · LibreHardwareMonitor</p>
+<p id="prefMessage" role="status">Настройки сохраняются автоматически.</p>
+<p id="about">Pulse 1.3.0 · LibreHardwareMonitor</p>
 <div id="removal" hidden>
 <button id="uninstall" class="outlined"><i data-i="trash"></i>Удалить Pulse с ПК</button>
 <p>Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.</p>
 </div></dialog>
+<dialog id="memory" aria-labelledby="memoryTitle" aria-describedby="memoryHint">
+<div class="row"><h2 id="memoryTitle"><i data-i="ram"></i>Очистка ОЗУ</h2><button aria-label="Закрыть" class="square" id="closeMemory"><i data-i="x"></i></button></div>
+<div class="memoryOverview">
+<div class="row"><span id="memoryCaption">Занято памяти</span><b id="memoryUsage">—</b></div>
+<div class="meter"><span id="memoryMeter"></span></div>
+</div>
+<p id="memoryHint">Windows попробует освободить часть памяти Pulse и ваших свёрнутых приложений. Программы останутся открытыми. Эффект временный. При возврате в приложение возможна небольшая задержка.</p>
+<p id="memoryResult" role="status" hidden></p>
+<div class="buttons"><button id="cancelClean" class="outlined">Отмена</button><button id="confirmClean" class="primary"><i data-i="broom"></i>Очистить ОЗУ</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
 <script>/*DEMO*/</script><script>/*SCRIPT*/</script>
 </body></html>

@@ -14,11 +14,11 @@
   const rows=[];
   const add=(g,d,n,k,v)=>rows.push({id:g+n,group:g,device:d,name:n,kind:k,value:v});
   for(let [g,d,l,c,p,a] of [['cpu',cpuName,cpuLoad,cpuClock,cpuPower,cpuTemp],['gpu',gpuName,gpuLoad,gpuClock,gpuPower,gpuTemp]]){
-   add(g,d,'Температура','Temperature',a);add(g,d,'Загрузка','Load',l);add(g,d,'Частота','Clock',c);add(g,d,'Мощность','Power',p)
+   add(g,d,'Температура','Temperature',a);add(g,d,'Нагрузка','Load',l);add(g,d,'Частота','Clock',c);add(g,d,'Мощность','Power',p)
   }
   for(let i=1;i<=8;i++)add('cpu',cpuName,'Ядро '+i,'Temperature',cpuTemp-2+round(3*sin(t*.31+i)));
   add('gpu',gpuName,'Вентилятор','Fan',round(1000+gpuLoad*12));
-  add('ram',ramName,'Занято','Data',used);add('ram',ramName,'Загрузка','Load',ramLoad);
+  add('ram',ramName,'Занято','Data',used);add('ram',ramName,'Нагрузка','Load',ramLoad);
   for(let i=0;i<2;i++)add('ram',ramName,'DIMM '+(i+1),'Temperature',ramTemp-i);
   add('disk','NVMe SSD','Температура','Temperature',41+round(2*sin(t*.1)));
   add('board','Материнская плата','Вентилятор процессора','Fan',round(930+cpuLoad*7));
