@@ -69,6 +69,7 @@ jobs:
                 if (!$app.WaitForExit(10000)) { $app.Kill() }
               }
             }
+          }
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
