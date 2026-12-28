@@ -11,8 +11,12 @@
   <ItemGroup>
     <Compile Include="../MemoryCleaner.cs" Link="MemoryCleaner.cs" />
     <Compile Include="../Temperatures.cs" Link="Temperatures.cs" />
+    <Compile Include="../TuningProfile.cs" Link="TuningProfile.cs" />
+    <EmbeddedResource Include="../ui/tuning.json" LogicalName="Pulse.ui.tuning.json" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Compile Include="../BasicView.cs" Link="BasicView.cs" />
+    <Compile Include="../BasicTuning.cs" Link="BasicTuning.cs" />
     <Compile Include="../Preferences.cs" Link="Preferences.cs" />
     <Compile Include="../SensorAccess.cs" Link="SensorAccess.cs" />
     <Compile Include="../Sensors.cs" Link="Sensors.cs" />

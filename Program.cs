@@ -83,10 +83,13 @@ sealed class Dashboard : Form
     string Page()
     {
         static string Read(string name) => Encoding.UTF8.GetString(Resource(name));
-        var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"));
+        var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"))
+            .Replace("/*TUNING_SCRIPT*/", Read("tuning.js"));
         foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "manrope.ttf" })
             page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
         page = page.Replace("/*PREFS*/", "window.pulseSettings=" + preferences.ToJson() + ";");
+        page = page.Replace("/*TUNING_FIELDS*/", JsonSerializer.Serialize(TuningProfile.Fields, JsonSerializerOptions.Web))
+            .Replace("/*TUNING_VALUES*/", JsonSerializer.Serialize(TuningProfile.Load()));
         return Installed ? page.Replace("<body>", "<body data-installed>") : page;
     }
     async void Initialize(object? sender, EventArgs args)
@@ -137,6 +140,11 @@ sealed class Dashboard : Form
                     case "elevate": BeginInvoke(() => Restart(true)); break;
                     case "resume": paused = false; break;
                     case "clean-memory": BeginInvoke(async () => await CleanMemoryAsync(false)); break;
+                    case string command when command.StartsWith("tuning:", StringComparison.Ordinal):
+                        bool success = command.Length <= 7 + TuningProfile.MaxLength &&
+                            TuningProfile.Parse(command[7..]) is { } values && TuningProfile.Save(values);
+                        web.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "tuning-result", success }));
+                        break;
                     default:
                         if (message.StartsWith("prefs:", StringComparison.Ordinal) && message.Length <= 262 &&
                             Preferences.Parse(message[6..]) is { } prefs)

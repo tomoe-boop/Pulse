@@ -1,5 +1,6 @@
 """Run after python demo.py with Playwright and local Chromium."""
 from pathlib import Path
+import json
 from playwright.sync_api import sync_playwright
 from shutil import which
 root=Path(__file__).resolve().parent
@@ -14,6 +15,34 @@ with sync_playwright() as pw:
     assert p.locator('#status').inner_text()=='Деморежим'
     assert 'Загрузка' not in p.inner_text('body')
     assert all(v=='Нагрузка' for v in p.locator('.load span').all_inner_texts())
+    fields=json.loads((root/'ui'/'tuning.json').read_text('utf-8'))
+    defaults={f['id']:f['initial'] for f in fields}
+    p.click('[data-page=tuning]')
+    assert p.inner_text('#title')=='Разгон'
+    for k,count in [('gpu',5),('cpu',3),('ram',3)]:
+        assert p.locator('#tune-'+k+' input[type=range]').count()==count
+    assert p.locator('#tuning label').filter(has_text='Лимит температуры').count()==1
+    assert p.locator('#tune-gpu #gpuTempLimit').count()==1
+    assert 'оборудования не меняются' in p.inner_text('.profileNote')
+    for f in fields:
+        slider=p.locator('#'+f['id'])
+        output=p.locator('#'+f['id']+'Value')
+        initial=output.inner_text()
+        assert f['unit'] in initial
+        slider.press('ArrowRight')
+        assert initial!=output.inner_text()==slider.get_attribute('aria-valuetext')
+    assert p.inner_text('#gpuVoltageValue')=='0,955 В'
+    assert p.inner_text('#ramClockValue')=='1625 МГц'
+    assert p.inner_text('#gpuTempLimitValue')=='81 °C'
+    p.click('[data-page=home]')
+    p.click('[data-page=tuning]')
+    assert p.inner_text('#gpuFanValue')=='51 %'
+    p.click('#applyTuning')
+    assert p.get_attribute('#profileState','data-kind')=='saved'
+    p.click('#resetTuning')
+    assert p.get_attribute('#profileState','data-kind')=='dirty'
+    assert p.inner_text('#gpuFanValue')=='50 %' and p.inner_text('#ramVoltageValue')=='1,200 В'
+    p.click('[data-page=home]')
     p.click('#clean')
     assert p.is_visible('#memory') and not p.is_visible('#confirmClean')
     assert 'Windows' in p.inner_text('#memoryResult')
@@ -67,6 +96,44 @@ with sync_playwright() as pw:
     assert '0 %' in p.inner_text('#gpu')
     assert '50' in p.inner_text('#gpu .temp')
     assert p.inner_text('#up')=='02:03:20'
+    p.click('[data-page=tuning]')
+    assert p.inner_text('#cpuTuningModel').startswith('<script>')
+    assert p.inner_text('#cpuTuningTemp')=='—'
+    p.locator('#gpuTempLimit').press('Home')
+    p.locator('#ramFan').press('End')
+    p.locator('#cpuVoltage').press('ArrowLeft')
+    p.evaluate('''postSample({cpuName:'CPU',gpuName:'GeForce',gpuTemp:70,ramTemp:null,cpuTemp:55,
+        ramLoad:40,gpuLoad:10,cpuLoad:15,used:6.4,total:16,uptime:7401,rows:[
+        {id:'1',group:'gpu',device:'GeForce',kind:'Fan',name:'GPU Fan',value:720},
+        {id:'2',group:'gpu',device:'other',kind:'Clock',name:'GPU Memory',value:1900},
+        {id:'3',group:'gpu',device:'GeForce',kind:'Clock',name:'GPU Memory',value:1500}]})''')
+    assert p.inner_text('#gpuFanReading')==''
+    assert p.inner_text('#gpuMemoryReading')=='Сейчас 1500 МГц'
+    assert p.inner_text('#cpuVoltageValue')=='1,095 В'
+    assert not p.locator('#gpuTempLimitReading.limitReached').count()
+    assert p.evaluate('messages')==['ready']
+    p.click('#applyTuning')
+    assert p.is_disabled('#applyTuning') and p.is_disabled('#cpuVoltage')
+    expected={**defaults,'gpuTempLimit':60,'ramFan':100,'cpuVoltage':1095}
+    assert p.evaluate("messages.at(-1)").startswith('tuning:')
+    assert p.evaluate("JSON.parse(messages.at(-1).slice(7))")==expected
+    p.evaluate("postSample({type:'tuning-result',success:false})")
+    assert p.is_enabled('#applyTuning') and p.get_attribute('#profileState','data-kind')=='error'
+    assert p.inner_text('#ramFanValue')=='100 %'
+    p.click('#applyTuning')
+    p.evaluate("postSample({type:'tuning-result',success:true})")
+    assert p.get_attribute('#profileState','data-kind')=='saved'
+    assert p.locator('#gpuTempLimitReading.limitReached').count()==1
+    p.click('#resetTuning')
+    p.click('#applyTuning')
+    assert p.evaluate("JSON.parse(messages.at(-1).slice(7))")==defaults
+    p.evaluate("postSample({type:'tuning-result',success:true})")
+    assert not p.locator('#gpuTempLimitReading.limitReached').count()
+    print('Tuning: 11 sliders, units, GPU-only limit, live readings, draft, apply, failure and reset OK')
+    p.click('[data-page=home]')
+    p.evaluate('''postSample({cpuName:'CPU',gpuName:'GeForce',gpuTemp:50,ramTemp:null,cpuTemp:null,
+        ramLoad:40,gpuLoad:0,cpuLoad:10,used:6.4,total:16,uptime:7402,
+        rows:[{id:'one',group:'cpu',name:'CPU Package',kind:'Temperature',value:null,device:'=example'}]})''')
     p.click('#ram .absent')
     assert p.is_visible('#system')
     p.click('#export')
@@ -132,6 +199,7 @@ with sync_playwright() as pw:
     p.goto('about:blank')
     restored=native.replace('<body>', '<body data-installed>').replace('/*PREFS*/',
         'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true};')
+    restored=restored.replace('window.tuningValues=null','window.tuningValues='+json.dumps(expected))
     p.set_content(restored)
     assert p.get_attribute('html','data-theme')=='ocean'
     assert p.input_value('#rate')=='2000' and p.get_attribute('[data-unit="F"]','class')=='active'
@@ -140,6 +208,10 @@ with sync_playwright() as pw:
     assert p.is_disabled('#motion')
     p.set_viewport_size({'width':500,'height':460})
     assert p.evaluate('document.body.scrollWidth <= innerWidth')
+    p.click('[data-page=tuning]')
+    assert p.inner_text('#gpuTempLimitValue')=='60 °C' and p.inner_text('#cpuVoltageValue')=='1,095 В'
+    assert p.evaluate('document.body.scrollWidth <= innerWidth')
+    assert p.is_visible('#applyTuning') and p.is_visible('#resetTuning')
     p.click('#settings')
     assert p.is_visible('#uninstall') and 'Удалить Pulse с ПК' in p.inner_text('#uninstall')
     p.keyboard.press('Escape')

@@ -229,6 +229,7 @@ internal static class SetupSupport
             if (settings != null)
             {
                 settings.DeleteValue("Preferences", false);
+                settings.DeleteValue("TuningProfile", false);
                 if (settings.ValueCount == 0 && settings.SubKeyCount == 0)
                     Registry.CurrentUser.DeleteSubKey(preferences, false);
             }

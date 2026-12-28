@@ -1,6 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ gauge:'M3 19a10 10 0 1 1 18 0H3Zm9-5 5-6M6 13H5m7-7v1m6 6h1',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/>',
+ fan:'<circle cx="12" cy="12" r="2"/><path d="M10 11C3 9 10 1 14 3c3 2-1 4-1 7m0 4c7 2 0 10-4 7-3-2 2-4 2-7m3-3c3-7 10 1 7 4-2 3-4-2-7-2m-4 0c-2 7-10 0-7-4 2-3 4 2 7 2"/>',
  broom:'M14 10 21 3m-9 5 4 4-2 2-4-4zM10 10c-1 3-4 4-8 4 2 5 7 8 13 7-1-2-2-4-1-7m-6 2 2 4',
  check:'m5 12 4 4L19 6',
  spin:'M21 12a9 9 0 1 1-9-9',
@@ -187,10 +190,11 @@ function table(){
  $('readings').innerHTML=getRows().filter(r=>(f==='all'||r.group===f)&&[r.name,r.device,groups[r.group],r.kind,types[r.kind]].join(' ').toLowerCase().includes(q))
  .map(r=>`<tr><td>${esc(sensorLabel(r))}<small>${esc(r.device)}</small></td>${r.values.map(v=>'<td>'+esc(v)+'</td>').join('')}</tr>`).join('')||'<tr><td colspan="4">Нет доступных показаний</td></tr>';
 }
+/*TUNING_SCRIPT*/
 function sensorAccess(){
  const {help,driver}=data;
  const missing=!valid(data.cpuTemp)||!valid(data.ramTemp);
- $('access').hidden=demo||!host||!help||!driver||page==='sensors'||(!missing&&page!=='system');
+ $('access').hidden=demo||!host||!help||!driver||page==='sensors'||page==='tuning'||(!missing&&page!=='system');
  if($('access').hidden)return;
  $('accessTitle').textContent=help.title+' · PawnIO — '+driver.description;
  $('accessHint').textContent=help.hint;
@@ -206,6 +210,7 @@ function update(){
  if(page==='home'){cards();disks();network();draw()}
  if($('memory').open)memoryUsage();
  if(page==='sensors')table();
+ if(page==='tuning')tuning.updateReadings();
  if(page==='system'){
   let info={...data.info,'Процессор':data.cpuName,'Основной ГП':data.gpuName,'Память':data.ramName};
   $('info').innerHTML=Object.entries(info).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v||'—')+'</b></div>').join('');
@@ -238,8 +243,10 @@ function accept(d,t=Date.now(),paint=true){
  }
 }
 function navigate(id,group='all'){
- page=id;hover=null;$('title').textContent={home:'Обзор системы',sensors:'Датчики',system:'Система'}[id];
- all('[data-page]').forEach(btn=>{const on=btn.dataset.page===id;btn.classList.toggle('active',on);$(btn.dataset.page).hidden=!on});
+ page=id;hover=null;$('title').textContent={home:'Обзор системы',sensors:'Датчики',tuning:'Разгон',system:'Система'}[id];
+ $('monitorActions').hidden=$('uptime').hidden=id==='tuning';
+ $('profileState').hidden=id!=='tuning';
+ all('[data-page]').forEach(btn=>{const on=btn.dataset.page===id;btn.classList.toggle('active',on);btn.setAttribute('aria-current',on?'page':'false');$(btn.dataset.page).hidden=!on});
  if(id==='sensors'){$('group').value=group;$('query').value=''}
  update();window.scrollTo(0,0);
 }
@@ -255,6 +262,7 @@ $('pause').onclick=()=>{
  $('pause').innerHTML=icon(paused?'play':'pause');
  $('pause').ariaLabel=$('pause').title=paused?'Продолжить':'Приостановить';
  status(paused?(demo?'Демо · пауза':'Пауза'):(demo?'Деморежим':'Мониторинг'),paused||demo?'var(--demo)':'var(--ok)');
+ if(page==='tuning')tuning.updateReadings();
  send(paused?'pause':'resume');schedule();
 };
 $('rate').onchange=e=>{rate=+e.target.value;savePrefs();schedule()};
@@ -338,13 +346,14 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.3.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.4.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
   if(payload.type==='memory-clean')cleanResult(payload);
+  else if(payload.type==='tuning-result')tuning.finish(payload.success===true);
   else if(payload.type==='preferences-error')$('prefMessage').textContent=payload.message;
   else accept(payload);
  });

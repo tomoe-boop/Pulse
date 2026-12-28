@@ -4,6 +4,7 @@ root=Path(__file__).resolve().parent
 ui=root/'ui'
 text=lambda p:p.read_text('utf-8')
 p=text(ui/'index.html').replace('/*STYLE*/',text(ui/'style.css')).replace('/*SCRIPT*/',text(ui/'app.js')).replace('/*DEMO*/',text(root/'demo.js')).replace('Pulse · Мониторинг компьютера','Pulse · Демонстрация')
+p=p.replace('/*TUNING_SCRIPT*/',text(ui/'tuning.js')).replace('/*TUNING_FIELDS*/',text(ui/'tuning.json')).replace('/*TUNING_VALUES*/','null')
 for asset in ['cpu.webp','gpu.webp','ram.webp','manrope.ttf']:
  p=p.replace('@@'+asset+'@@','data:'+('font/ttf' if asset.endswith('ttf') else 'image/webp')+';base64,'+base64.b64encode((ui/asset).read_bytes()).decode())
 assert '@@' not in p

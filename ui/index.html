@@ -10,13 +10,14 @@
 <script>/*PREFS*/</script>
 <header><div class="wrap bar">
 <div class="brand"><svg viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19H12L18 4L26 32L33 13L36 19H43"/></svg>Pulse</div>
-<nav aria-label="Разделы"><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
+<nav aria-label="Разделы"><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="tuning"><i data-i="gauge"></i>Разгон</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
 <div class="tools"><span id="status">Подключение</span><button class="square" id="pause" aria-label="Приостановить" disabled><i data-i="pause"></i></button><button class="square" id="settings" title="Настройки" aria-label="Настройки"><i data-i="gear"></i></button></div>
 </div></header>
 <main class="wrap">
 <div class="heading"><div class="intro"><h1 id="title">Обзор системы</h1>
+<span id="profileState" role="status" hidden></span>
 <span id="uptime"><i data-i="clock"></i>Время работы <b id="up">—</b></span></div>
-<div class="actions">
+<div class="actions" id="monitorActions">
 <button id="export" class="outlined" disabled><i data-i="save"></i><span>Сохранить отчёт</span></button>
 <button id="clean" class="primary"><i data-i="broom"></i><span>Очистить ОЗУ</span></button></div></div>
 <div id="notice" hidden></div>
@@ -45,6 +46,15 @@
 <article><div class="row filters"><label class="search"><i data-i="search"></i><input id="query" placeholder="Поиск по датчикам" type="search"></label><label class="select"><select id="group" aria-label="Группа датчиков"></select><i data-i="chevron"></i></label><button class="outlined" id="reset"><i data-i="reset"></i>Сбросить мин/макс</button></div>
 <div class="table"><table><thead><tr><th>Датчик</th><th>Сейчас</th><th>Минимум</th><th>Максимум</th></tr></thead><tbody id="readings"></tbody></table></div></article>
 </section>
+<section id="tuning" aria-label="Редактор профиля разгона" hidden>
+<div class="grid" id="tuningCards"></div>
+<div class="tuningFooter">
+<div class="profileNote"><i data-i="info"></i><div><strong id="profileFeedback">Локальный профиль Pulse</strong>
+<p>«Применить» сохраняет значения для сравнения с датчиками. Настройки оборудования не меняются.</p></div></div>
+<div class="tuningActions"><button class="outlined" id="resetTuning"><i data-i="reset"></i>Сбросить по умолчанию</button>
+<button class="primary" id="applyTuning"><i data-i="check"></i>Применить</button></div>
+</div>
+</section>
 <section id="system" hidden><div class="systemgrid">
 <article><h2><i data-i="pc"></i>Конфигурация</h2><div id="info"></div></article>
 <div><article><h2><i data-i="drive"></i>Накопители</h2><div id="disks"></div></article>
@@ -63,7 +73,7 @@
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
 <p id="prefMessage" role="status">Настройки сохраняются автоматически.</p>
-<p id="about">Pulse 1.3.0 · LibreHardwareMonitor</p>
+<p id="about">Pulse 1.4.0 · LibreHardwareMonitor</p>
 <div id="removal" hidden>
 <button id="uninstall" class="outlined"><i data-i="trash"></i>Удалить Pulse с ПК</button>
 <p>Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.</p>
@@ -79,5 +89,6 @@
 <div class="buttons"><button id="cancelClean" class="outlined">Отмена</button><button id="confirmClean" class="primary"><i data-i="broom"></i>Очистить ОЗУ</button></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<script>window.tuningFields=/*TUNING_FIELDS*/;window.tuningValues=/*TUNING_VALUES*/;</script>
 <script>/*DEMO*/</script><script>/*SCRIPT*/</script>
 </body></html>

@@ -1,4 +1,5 @@
 using Pulse;
+using System.Text.Json;
 
 int checks = 0;
 void Check(bool ok, string description)
@@ -100,3 +101,74 @@ using (var window = new Form { Text = "Pulse RAM test", ShowInTaskbar = false, W
 Check(!MemoryCleaner.CleanAsync().GetAwaiter().GetResult().Success, "Non-Windows guard");
 #endif
 Console.WriteLine("Memory cleanup checks passed");
+
+var fields = TuningProfile.Fields;
+Check(fields.Count(f => f.Group == "gpu") == 5 && fields.Count(f => f.Group == "cpu") == 3 &&
+    fields.Count(f => f.Group == "ram") == 3, "Tuning controls per device");
+Check(fields.Single(f => f.Unit == "°C").Id == "gpuTempLimit", "Only the GPU has a temperature limit");
+Check(fields.Count(f => f.Unit == "В") == 3, "Voltage on every device");
+var initial = fields.ToDictionary(f => f.Id, f => f.Initial);
+string profile = JsonSerializer.Serialize(initial);
+Check(TuningProfile.Parse(profile)?.Count == 11, "Valid initial profile");
+foreach (var field in fields)
+{
+    bool ValidValue(int value) => TuningProfile.Parse(JsonSerializer.Serialize(
+        new Dictionary<string, int>(initial) { [field.Id] = value }))?[field.Id] == value;
+    Check(ValidValue(field.Min) && ValidValue(field.Max), $"Inclusive endpoints for {field.Id}");
+    Check(!ValidValue(field.Min - 1) && !ValidValue(field.Max + 1), $"Range for {field.Id}");
+    if (field.Step > 1) Check(!ValidValue(field.Min + 1), $"Discrete steps for {field.Id}");
+}
+Check(TuningProfile.Parse(profile.Replace("gpuFan", "cpuTempLimit")) == null, "Reject unknown controls");
+Check(TuningProfile.Parse(profile.Insert(1, "\"gpuFan\":20,")) == null, "Reject duplicate keys");
+Check(TuningProfile.Parse(profile.Insert(1, "\"another\":42,")) == null, "Reject extra controls");
+Check(TuningProfile.Parse(JsonSerializer.Serialize(initial.ToDictionary(p => p.Key, p => p.Value.ToString()))) == null,
+    "Reject numeric strings");
+initial.Remove("ramFan");
+Check(TuningProfile.Parse(JsonSerializer.Serialize(initial)) == null, "Reject a missing control");
+Check(TuningProfile.Parse(profile + new string(' ', TuningProfile.MaxLength)) == null, "Bound input length");
+Check(TuningProfile.Parse(null) == null && TuningProfile.Parse("{") == null, "Unreadable profile");
+Console.WriteLine("Tuning profile checks passed");
+
+#if WINDOWS
+// Exercise both navigation and the real registry path on the disposable hosted VM only.
+if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+    Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted")
+{
+    using var current = Microsoft.Win32.Registry.CurrentUser;
+    Check(current.OpenSubKey(Preferences.Key) == null, "Tuning test needs a fresh Windows profile");
+    try
+    {
+        using var form = new Form { ClientSize = new Size(800, 600), ShowInTaskbar = false };
+        var dashboard = new BasicView(() => {}, _ => {}, null, () => Task.CompletedTask, "ocean", _ => {}, "C");
+        form.Controls.Add(dashboard);
+        form.Show();
+        Application.DoEvents();
+        static IEnumerable<Control> Descendants(Control parent) =>
+            parent.Controls.Cast<Control>().SelectMany(c => Descendants(c).Prepend(c));
+        var controls = Descendants(dashboard).ToList();
+        void Press(string title) => controls.OfType<Button>().Single(b => b.Text == title).PerformClick();
+        Press("Разгон");
+        var sliders = controls.OfType<TrackBar>().ToArray();
+        Check(sliders.Length == 11 && sliders.All(s => s.Visible), "Basic mode tuning sliders");
+        var fan = sliders.Single(s => s.AccessibleName == "Видеокарта · Скорость кулеров");
+        fan.Value = fan.Maximum;
+        Press("Обзор");
+        Press("Разгон");
+        Check(fan.Value == fan.Maximum, "Keep unsaved values when switching tabs");
+        Press("Применить");
+        Check(TuningProfile.Load()["gpuFan"] == 100, "Persist profile in HKCU");
+        Press("Сбросить по умолчанию");
+        Check(fan.Value != fan.Maximum && TuningProfile.Load()["gpuFan"] == 100, "Reset is a draft");
+        Press("Применить");
+        Check(TuningProfile.Load()["gpuFan"] == 50, "Persist reset");
+        Console.WriteLine("Basic tuning tab and Windows profile persistence OK");
+    }
+    finally
+    {
+        using (var key = current.OpenSubKey(Preferences.Key, true))
+            key?.DeleteValue("TuningProfile", false);
+        using var remaining = current.OpenSubKey(Preferences.Key);
+        if (remaining is { ValueCount: 0, SubKeyCount: 0 }) current.DeleteSubKey(Preferences.Key, false);
+    }
+}
+#endif

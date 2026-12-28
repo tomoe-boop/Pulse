@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Pulse;
 
 // The basic dashboard consumes the same sensor snapshot as the WebView2 page.
-sealed class BasicView : Panel
+sealed partial class BasicView : Panel
 {
     sealed record Palette(string Key, string Name, int Background, int Surface, int Text, int Muted,
         int Accent, int Gpu, int Ram, int Danger);
@@ -32,13 +32,31 @@ sealed class BasicView : Panel
         temperatureUnit = unit;
         Dock = DockStyle.Fill;
         Font = normal;
-        AutoScroll = true;
         DoubleBuffered = true;
-        // A single scrolling surface keeps the action buttons reachable on short displays.
+        // Keep navigation and the theme picker reachable even on short displays.
+        var content = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var header = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 2,
+            Padding = new Padding(LogicalToDeviceUnits(16), 0, LogicalToDeviceUnits(16), 0)
+        };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var title = new Label
+        {
+            Text = "Pulse", Font = heading, Dock = DockStyle.Fill, Height = LogicalToDeviceUnits(50),
+            TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true
+        };
+        header.Controls.Add(title, 0, 0);
+        var tabs = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty };
+        header.Controls.Add(tabs, 0, 1);
+        header.SetColumnSpan(tabs, 2);
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(LogicalToDeviceUnits(16)), ColumnCount = 3, RowCount = 9
+            Padding = new Padding(LogicalToDeviceUnits(16)), ColumnCount = 3, RowCount = 8
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
@@ -52,8 +70,8 @@ sealed class BasicView : Panel
                 Text = text, Dock = DockStyle.Fill, AutoEllipsis = true, UseMnemonic = false,
                 TextAlign = column == 0 ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter,
                 Padding = new Padding(column == 0 ? LogicalToDeviceUnits(8) : 0, 0, 0, 0),
-                Font = row == 0 ? heading : normal, Margin = new Padding(0, 2, 0, 2),
-                Size = new Size(0, LogicalToDeviceUnits(row == 0 ? 56 : row is >= 2 and <= 5 ? 54 : 40))
+                Font = normal, Margin = new Padding(0, 2, 0, 2),
+                Size = new Size(0, LogicalToDeviceUnits(row is >= 1 and <= 4 ? 54 : 40))
             };
             layout.Controls.Add(label, column, row);
             if (span > 1) layout.SetColumnSpan(label, span);
@@ -61,7 +79,6 @@ sealed class BasicView : Panel
             return label;
         }
 
-        var title = Cell(0, 0, "Pulse");
         var picker = new ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
@@ -69,24 +86,23 @@ sealed class BasicView : Panel
         };
         foreach (var item in Themes) picker.Items.Add("Тема · " + item.Name);
         picker.SelectedIndex = Math.Max(0, Array.FindIndex(Themes, item => item.Key == theme));
-        layout.Controls.Add(picker, 1, 0);
-        layout.SetColumnSpan(picker, 2);
-        Cell(0, 1, "Устройство");
-        var temperature = Cell(1, 1, "Температура");
-        Cell(2, 1, "Нагрузка");
+        header.Controls.Add(picker, 1, 0);
+        Cell(0, 0, "Устройство");
+        var temperature = Cell(1, 0, "Температура");
+        Cell(2, 0, "Нагрузка");
         void Device(int row, string key, string name)
         {
             Cell(0, row, name, key + "Name");
             Cell(1, row, "—", key + "Temp");
             Cell(2, row, "—", key + "Load");
         }
-        Device(2, "cpu", "Процессор");
-        Device(3, "gpu", "Видеокарта");
-        Device(4, "ram", "Оперативная память");
-        Cell(0, 5, "Занято памяти");
-        Cell(1, 5, "—", "memory", 2);
-        status = Cell(0, 6, "Чтение датчиков…", span: 3);
-        instructions = Cell(0, 7, "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.", span: 3);
+        Device(1, "cpu", "Процессор");
+        Device(2, "gpu", "Видеокарта");
+        Device(3, "ram", "Оперативная память");
+        Cell(0, 4, "Занято памяти");
+        Cell(1, 4, "—", "memory", 2);
+        status = Cell(0, 5, "Чтение датчиков…", span: 3);
+        instructions = Cell(0, 6, "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.", span: 3);
         instructions.AutoEllipsis = false;
         instructions.AutoSize = true;
         var actions = new FlowLayoutPanel
@@ -94,37 +110,46 @@ sealed class BasicView : Panel
             Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = true, Margin = new Padding(0, 12, 0, 0)
         };
-        layout.Controls.Add(actions, 0, 8);
+        layout.Controls.Add(actions, 0, 7);
         layout.SetColumnSpan(actions, 3);
 
-        Button ActionButton(string caption, EventHandler handler)
-        {
-            var button = new Button
-            {
-                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Text = caption,
-                Padding = new Padding(LogicalToDeviceUnits(9), LogicalToDeviceUnits(5), LogicalToDeviceUnits(9), LogicalToDeviceUnits(5)),
-                FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false
-            };
-            button.FlatAppearance.BorderSize = 0;
-            button.Click += handler;
-            actions.Controls.Add(button);
-            return button;
-        }
-        var clean = ActionButton("Очистить ОЗУ", async (sender, _) =>
+        var clean = ActionButton(actions, "Очистить ОЗУ", async (sender, _) =>
         {
             var button = (Button)sender!;
             button.Enabled = false;
             try { await cleanMemory(); }
             finally { if (!button.IsDisposed) button.Enabled = true; }
         });
-        getDriver = ActionButton("Сайт PawnIO", (_, _) => openPawnIo());
-        restart = ActionButton("Перезапустить Pulse", (_, _) => restartPulse(elevate));
+        getDriver = ActionButton(actions, "Сайт PawnIO", (_, _) => openPawnIo());
+        restart = ActionButton(actions, "Перезапустить Pulse", (_, _) => restartPulse(elevate));
         getDriver.Visible = restart.Visible = false;
-        var remove = uninstall == null ? null : ActionButton("Удалить Pulse с ПК", (_, _) => uninstall());
+        var remove = uninstall == null ? null : ActionButton(actions, "Удалить Pulse с ПК", (_, _) => uninstall());
 
+        var tuning = BuildTuning(out var themeTuning);
+        tuning.Visible = false;
+        bool editing = false;
+        var overviewTab = ActionButton(tabs, "Обзор");
+        var tuningTab = ActionButton(tabs, "Разгон");
+        overviewTab.Click += (_, _) => SelectPage(false);
+        tuningTab.Click += (_, _) => SelectPage(true);
+        void SelectPage(bool showTuning)
+        {
+            if (editing == showTuning) return;
+            editing = showTuning;
+            content.AutoScrollPosition = Point.Empty;
+            layout.Visible = !editing;
+            tuning.Visible = editing;
+            StyleTabs();
+        }
+        void StyleTabs()
+        {
+            overviewTab.BackColor = editing ? picker.BackColor : title.ForeColor;
+            overviewTab.ForeColor = editing ? ForeColor : BackColor;
+            tuningTab.BackColor = editing ? title.ForeColor : picker.BackColor;
+            tuningTab.ForeColor = editing ? BackColor : ForeColor;
+        }
         void ApplyTheme(Palette palette)
         {
-            static Color Rgb(int value) => Color.FromArgb(255, Color.FromArgb(value));
             BackColor = Rgb(palette.Background);
             ForeColor = Rgb(palette.Text);
             picker.BackColor = Rgb(palette.Surface);
@@ -132,12 +157,14 @@ sealed class BasicView : Panel
             foreach (Label cell in layout.Controls.OfType<Label>())
             {
                 int row = layout.GetRow(cell);
-                cell.BackColor = row is >= 2 and <= 5 ? picker.BackColor : BackColor;
-                cell.ForeColor = row is 1 or 7 ? Rgb(palette.Muted) : ForeColor;
+                cell.BackColor = row is >= 1 and <= 4 ? picker.BackColor : BackColor;
+                cell.ForeColor = row is 0 or 6 ? Rgb(palette.Muted) : ForeColor;
             }
             title.ForeColor = values["cpuName"].ForeColor = Rgb(palette.Accent);
             values["gpuName"].ForeColor = Rgb(palette.Gpu);
             values["ramName"].ForeColor = Rgb(palette.Ram);
+            StyleTabs();
+            themeTuning(palette);
             foreach (Button button in actions.Controls)
             {
                 button.BackColor = button == clean ? Rgb(palette.Accent) : picker.BackColor;
@@ -158,7 +185,26 @@ sealed class BasicView : Panel
             temperature.Text = width < LogicalToDeviceUnits(360) ? "Темп." : "Температура";
             restart.MaximumSize = new Size(Math.Max(1, width - restart.Margin.Horizontal), 0);
         };
-        Controls.Add(layout);
+        content.Controls.Add(layout);
+        content.Controls.Add(tuning);
+        Controls.Add(content);
+        Controls.Add(header);
+    }
+
+    static Color Rgb(int value) => Color.FromArgb(255, Color.FromArgb(value));
+
+    Button ActionButton(FlowLayoutPanel row, string caption, EventHandler? handler = null)
+    {
+        var button = new Button
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Text = caption,
+            Padding = new Padding(LogicalToDeviceUnits(9), LogicalToDeviceUnits(5), LogicalToDeviceUnits(9), LogicalToDeviceUnits(5)),
+            FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.Click += handler;
+        row.Controls.Add(button);
+        return button;
     }
 
     public void ShowSnapshot(string json)

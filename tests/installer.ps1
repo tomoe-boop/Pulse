@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Installer tests require a disposable GitHub-hosted runner.'
 }
 $setup = (Resolve-Path 'artifacts/Pulse-Setup.exe').Path
-$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.3'
+$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.4'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Pulse.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'
@@ -59,10 +59,17 @@ Install-Pulse 1 0
 $null = New-Item -Path $preferences
 $prefData = '{"theme":"light","motion":false,"unit":"C","rate":2000}'
 Set-ItemProperty -Path $preferences -Name Preferences -Value $prefData
+$tuning = @{}
+foreach ($field in (Get-Content 'ui/tuning.json' -Raw | ConvertFrom-Json)) {
+    $tuning[$field.id] = $field.min
+}
+$tuningData = ConvertTo-Json -InputObject $tuning -Compress
+Set-ItemProperty -Path $preferences -Name TuningProfile -Value $tuningData
 Install-Pulse 0 1
 Install-Pulse 0 0
 Install-Pulse 1 1
 Assert-Pulse ((Get-ItemProperty $preferences).Preferences -eq $prefData) 'Update reset preferences'
+Assert-Pulse ((Get-ItemProperty $preferences).TuningProfile -eq $tuningData) 'Update reset tuning profile'
 $testReport = Join-Path $folder 'Report.csv'
 Set-Content -LiteralPath $testReport 'preserve this'
 $installed = Start-Process -FilePath $exe -ArgumentList '--basic' -PassThru
@@ -89,7 +96,7 @@ $bundleId = (Get-ItemProperty $key).Bundles | Select-Object -First 1
 $bundle = Join-Path ([IO.Path]::GetTempPath()) ".net\Pulse\$bundleId"
 Assert-Pulse (Test-Path -LiteralPath $bundle) "Bundle not extracted to $bundle"
 Uninstall-Pulse
-Assert-Pulse (!(Test-Path $preferences)) 'Preferences left behind'
+Assert-Pulse (!(Test-Path $preferences)) 'Preferences or tuning profile left behind'
 Assert-Pulse (!(Test-Path $profilePath)) 'WebView2 profiles were not removed'
 Assert-Pulse (!(Test-Path $bundle)) 'Native bundle cache was not removed'
 Assert-Pulse ((Get-Content $testReport) -eq 'preserve this') 'Unrelated file changed'
