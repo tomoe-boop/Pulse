@@ -17,6 +17,11 @@
 <div class="actions"><span id="uptime"><i data-i="clock"></i>Время работы <b id="up">—</b></span>
 <button id="export" class="outlined" disabled><i data-i="save"></i><span>Сохранить отчёт</span></button></div></div>
 <div id="notice" hidden></div>
+<aside id="access" hidden>
+<i data-i="temp"></i>
+<div><strong id="accessTitle"></strong><p id="accessHint"></p></div>
+<div class="accessActions"><button id="getDriver" class="outlined" title="Открыть официальный сайт pawnio.eu" hidden>Сайт PawnIO<i data-i="external"></i></button><button id="restart" class="outlined">Перезапустить Pulse</button></div>
+</aside>
 <section id="home">
 <div class="grid" id="cards"></div>
 <div class="grid bottom">
@@ -41,15 +46,15 @@
 <article><h2><i data-i="pc"></i>Конфигурация</h2><div id="info"></div></article>
 <div><article><h2><i data-i="drive"></i>Накопители</h2><div id="disks"></div></article>
 <article class="help"><h2><i data-i="temp"></i>Доступ к датчикам</h2>
-<p>Прочерк означает, что показание недоступно. Для некоторых датчиков процессора и памяти нужны права администратора и драйвер PawnIO.</p>
-<p>Проверьте строку «Драйвер PawnIO» в конфигурации. Официальный сайт драйвера — pawnio.eu. Некоторые модули ОЗУ не имеют термодатчика.</p>
-<p>Для ОЗУ показана самая высокая температура среди модулей. Для ЦП отображается температура корпуса процессора или ядер, в зависимости от доступных датчиков.</p></article></div>
+<p>В конфигурации указаны датчики, с которых Pulse получил температуру. Для ОЗУ показано максимальное текущее значение среди доступных модулей.</p>
+<p>Если нужен PawnIO, откройте pawnio.eu и нажмите Download Now. Установите официальную подписанную версию, затем перезапустите Pulse. Доступ к драйверу может потребовать прав администратора.</p>
+<p>Прочерк означает, что нет показания. Некоторые модули памяти не оснащены термодатчиком. При наличии данных Pulse также использует показания запущенных LibreHardwareMonitor и Open Hardware Monitor.</p></article></div>
 </div></section>
 </main>
 <dialog id="prefs"><div class="row"><h2><i data-i="gear"></i>Настройки</h2><button aria-label="Закрыть" class="square" id="close"><i data-i="x"></i></button></div>
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
 <p>Настройки действуют до закрытия приложения. История за последние 15 минут хранится в памяти.</p>
-<p id="about">Pulse 1.0.1 · LibreHardwareMonitor</p></dialog>
+<p id="about">Pulse 1.1.0 · LibreHardwareMonitor</p></dialog>
 <script>/*DEMO*/</script><script>/*SCRIPT*/</script>
 </body></html>

@@ -67,6 +67,27 @@ with sync_playwright() as pw:
     p.click('#pause');p.click('#pause');p.click('#settings');p.select_option('#rate','5000')
     assert p.evaluate('messages.slice(-3)')==['pause','resume','5000']
     p.keyboard.press('Escape')
+    p.click('[data-page="home"]')
+    p.evaluate("""window.testData={
+      cpuName:'AMD Ryzen',gpuName:'GeForce',ramName:'DDR5',cpuLoad:26,gpuTemp:50,ramTemp:null,cpuTemp:null,
+      used:6.4,total:16,uptime:7400,rows:[],driver:{state:'missing',description:'Не найден'},
+      help:{title:'Нет температуры ЦП и ОЗУ',hint:'Установите официальную подписанную версию PawnIO и перезапустите Pulse. Драйвер нужен для прямого доступа к датчикам.',download:true,elevate:true}
+    };postSample(testData)""")
+    assert p.is_visible('#access') and 'Не найден' in p.inner_text('#accessTitle')
+    p.click('#getDriver')
+    p.click('#restart')
+    assert p.evaluate("messages.slice(-2)")==['pawnio','elevate']
+    p.evaluate("""testData.driver={state:'denied',description:'Нет доступа'};
+      testData.help.download=false;postSample(testData)""")
+    assert not p.is_visible('#getDriver') and 'Нет доступа' in p.inner_text('#accessTitle')
+    p.evaluate("""testData.driver={state:'ready',description:'Доступен'};
+      testData.help.elevate=false;testData.cpuTemp=54;testData.info={'Датчик ЦП':'Intel · CPU Package'};postSample(testData)""")
+    assert p.get_attribute('#cpu .temp','title')=='Intel · CPU Package'
+    assert '54' in p.inner_text('#cpu') and 'Нет данных' in p.inner_text('#ram')
+    p.click('#restart')
+    assert p.evaluate("messages.at(-1)")=='restart'
+    p.evaluate("testData.ramTemp=36;postSample(testData)")
+    assert not p.is_visible('#access') and '36' in p.inner_text('#ram')
     p.evaluate("postSample({error:'Ошибка чтения'})")
     assert p.inner_text('#notice')=='Ошибка чтения'
     assert not errors,errors

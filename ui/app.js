@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ external:'M14 4h6v6m0-6-9 9M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  wave:'M2 12h5l3-9 4 18 3-9h5',pc:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>',
  pause:'M8 5v14m8-14v14',play:'M6 4l13 8-13 8Z',
@@ -48,7 +49,10 @@ function cards(){
  for(let k of keys){
   const child=sel=>$(k).querySelector(sel), t=temp(data[k+'Temp']), load=data[k+'Load'];
   child('.model').textContent=child('.model').title=data[k+'Name']||'Определяем устройство…';
-  child('.temp').innerHTML=valid(t)?fmt(t)+'<small>°'+unit+'</small>':data.rows?'<button class="absent" title="Почему нет показаний?" data-help><strong>—</strong>Нет данных ⓘ</button>':'—';
+  const source=k==='cpu'?'Датчик ЦП':k==='ram'?'Датчик ОЗУ':null;
+  child('.temp').title=source?(data.info?.[source]||''):'';
+  const display=valid(t)?fmt(t)+'<small>°'+unit+'</small>':data.rows?'<button class="absent" title="Почему нет показаний?" data-help><strong>—</strong>Нет данных ⓘ</button>':'—';
+  if(child('.temp').innerHTML!==display)child('.temp').innerHTML=display;
   child('.load b').textContent=val(load,'%');
   child('.meter span').style.width=pct(load)+'%';
   child('.stats').innerHTML=k==='ram'?stat('pie','Занято',val(data.used,'ГБ',1))+stat('ram','Свободно',val(valid(data.total)?data.total-data.used:null,'ГБ',1)):
@@ -139,7 +143,22 @@ function table(){
  $('readings').innerHTML=getRows().filter(r=>(f==='all'||r.group===f)&&[r.name,r.device,groups[r.group],r.kind,types[r.kind]].join(' ').toLowerCase().includes(q))
  .map(r=>`<tr><td>${esc(sensorLabel(r))}<small>${esc(r.device)}</small></td>${r.values.map(v=>'<td>'+esc(v)+'</td>').join('')}</tr>`).join('')||'<tr><td colspan="4">Нет доступных показаний</td></tr>';
 }
+function sensorAccess(){
+ const {help,driver}=data;
+ const missing=!valid(data.cpuTemp)||!valid(data.ramTemp);
+ $('access').hidden=demo||!host||!help||!driver||page==='sensors'||(!missing&&page!=='system');
+ if($('access').hidden)return;
+ $('accessTitle').textContent=help.title+' · PawnIO — '+driver.description;
+ $('accessHint').textContent=help.hint;
+ $('getDriver').hidden=!missing||!help.download;
+ $('restart').textContent=help.elevate?'Перезапустить от администратора':'Перезапустить Pulse';
+ $('restart').title='При перезапуске история текущего сеанса будет сброшена';
+ $('restart').hidden=!missing;
+}
+$('getDriver').onclick=()=>send('pawnio');
+$('restart').onclick=()=>send(data.help?.elevate?'elevate':'restart');
 function update(){
+ sensorAccess();
  if(page==='home'){cards();disks();network();draw()}
  if(page==='sensors')table();
  if(page==='system'){
@@ -220,7 +239,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.1.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();

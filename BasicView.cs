@@ -7,18 +7,23 @@ sealed class BasicView : TableLayoutPanel
 {
     readonly Dictionary<string, Label> values = new();
     readonly Label status;
+    readonly Label instructions;
+    readonly Button getDriver;
+    readonly Button restart;
+    bool elevate;
     readonly Font heading;
     readonly Font normal;
 
-    public BasicView()
+    public BasicView(Action openPawnIo, Action<bool> restartPulse)
     {
         Dock = DockStyle.Fill;
         BackColor = Color.FromArgb(15, 16, 19);
         ForeColor = Color.WhiteSmoke;
         Padding = new Padding(20);
         ColumnCount = 3;
-        RowCount = 8;
+        RowCount = 9;
         AutoScroll = true;
+        AutoScrollMinSize = new Size(0, 495);
         heading = new Font("Segoe UI", 15, FontStyle.Bold);
         normal = new Font("Segoe UI", 11);
         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
@@ -57,8 +62,24 @@ sealed class BasicView : TableLayoutPanel
         Cell(0, 5, "Занято памяти");
         Cell(1, 5, "—", "memory", 2);
         status = Cell(0, 6, "Чтение датчиков…", span: 3);
-        Cell(0, 7, "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.", span: 3)
-            .ForeColor = Color.Silver;
+        instructions = Cell(0, 7, "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.", span: 3);
+        instructions.ForeColor = Color.Silver;
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true };
+        Controls.Add(actions, 0, 8);
+        SetColumnSpan(actions, 3);
+        Button ActionButton(string caption, Action handler)
+        {
+            var button = new Button
+            {
+                AutoSize = true, Visible = false, Text = caption, Font = normal,
+                BackColor = Color.FromArgb(43, 45, 54), ForeColor = ForeColor, FlatStyle = FlatStyle.Flat
+            };
+            button.Click += (_, _) => handler();
+            actions.Controls.Add(button);
+            return button;
+        }
+        getDriver = ActionButton("Сайт PawnIO", openPawnIo);
+        restart = ActionButton("Перезапустить Pulse", () => restartPulse(elevate));
     }
 
     public void ShowSnapshot(string json)
@@ -84,7 +105,15 @@ sealed class BasicView : TableLayoutPanel
             values[key + "Load"].Text = Number(key + "Load", "%");
         }
         values["memory"].Text = Number("used", "ГБ") + " из " + Number("total", "ГБ");
-        status.Text = $"Обновлено в {DateTime.Now:HH:mm:ss}     ·     Прочерк означает, что показание недоступно.";
+        var help = data.GetProperty("help");
+        var missing = data.GetProperty("cpuTemp").ValueKind == JsonValueKind.Null || data.GetProperty("ramTemp").ValueKind == JsonValueKind.Null;
+        var driver = data.GetProperty("driver").GetProperty("description").GetString();
+        status.Text = $"Обновлено в {DateTime.Now:HH:mm:ss}   ·   PawnIO — {driver}";
+        instructions.Text = missing ? help.GetProperty("hint").GetString() : "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.";
+        elevate = help.GetProperty("elevate").GetBoolean();
+        getDriver.Visible = missing && help.GetProperty("download").GetBoolean();
+        restart.Text = elevate ? "Перезапустить от администратора" : "Перезапустить Pulse";
+        restart.Visible = missing;
     }
 
     protected override void Dispose(bool disposing)

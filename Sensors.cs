@@ -7,7 +7,6 @@ using LibreHardwareMonitor.Hardware;
 
 namespace Pulse;
 
-record Reading(string id, string group, string device, string name, string kind, double? value);
 record Volume(string name, double used, double total);
 
 class Sensors : IDisposable
@@ -20,7 +19,11 @@ class Sensors : IDisposable
     string cpuName = "Центральный процессор", gpuName = "Видеокарта не найдена", ramName = "Физическая память";
     readonly List<string> errors = [];
     string? gpuId;
-    bool opened;
+    bool opened, admin;
+    readonly MonitorFallback fallback = new();
+    DriverStatus driver = new("unknown", "Проверка…");
+    bool initiallyReady;
+    long startedAt, nextCheck;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Memory
@@ -96,9 +99,12 @@ class Sensors : IDisposable
             info["Материнская плата"] = (board["Manufacturer"] + " " + board["Product"]).Trim();
         if (Query("BIOS", "SMBIOSBIOSVersion").FirstOrDefault() is { } bios) info["BIOS"] = bios["SMBIOSBIOSVersion"];
         using var id = WindowsIdentity.GetCurrent();
-        var admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+        admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
         info["Права доступа"] = admin ? "Администратор" : "Обычный пользователь";
-        try { info["Драйвер PawnIO"] = LibreHardwareMonitor.PawnIo.PawnIo.Version?.ToString() ?? "Не обнаружен"; } catch { info["Драйвер PawnIO"] = "Нет данных"; }
+        driver = PawnIoAccess.Inspect();
+        initiallyReady = driver.state == "ready";
+        startedAt = Environment.TickCount64;
+        nextCheck = startedAt + 4000;
         // Register each group separately, so a failed provider does not prevent the others from working.
         try { computer.Open(); opened = true; }
         catch (Exception ex) { errors.Add("Датчики оборудования"); Debug.WriteLine(ex); }
@@ -131,7 +137,8 @@ class Sensors : IDisposable
             foreach (var s in hw.Sensors)
             {
                 if (s.Value is not float v || !float.IsFinite(v)) continue;
-                rows.Add(new(s.Identifier.ToString(), Group(hw), hw.Name, s.Name, s.SensorType.ToString(), Math.Round(v, 3)));
+                var row = new Reading(s.Identifier.ToString(), Group(hw), hw.Name, s.Name, s.SensorType.ToString(), Math.Round(v, 3));
+                if (row.kind != "Temperature" || Temperatures.IsMeasurement(row)) rows.Add(row);
             }
             foreach (var sub in hw.SubHardware) Collect(sub, rows, failures);
         }
@@ -182,11 +189,25 @@ class Sensors : IDisposable
             foreach (var name in names) if (source.FirstOrDefault(r => r.kind == kind && r.name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } row) return row.value;
             return null;
         }
-        var cpuTemp = Find(c, "Temperature", "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "CPU Core", "Core Max", "Core Average", "CPU Cores (average)")
-            ?? c.Where(r => r.kind == "Temperature" && r.name.Contains("Core") && !r.name.Contains("Distance")).Max(r => r.value);
+        fallback.AppendMissing(rows);
+        var cpuSensor = Temperatures.Cpu(rows);
+        var ramSensor = Temperatures.Ram(rows);
+        var cpuTemp = cpuSensor?.value;
+        var ramTemp = ramSensor?.value;
+        long now = Environment.TickCount64;
+        if (now >= nextCheck)
+        {
+            driver = PawnIoAccess.Inspect();
+            nextCheck = now + (driver.state == "ready" ? 15000 : 4000);
+        }
+        var help = SensorHelp.Describe(driver, admin, cpuTemp.HasValue, ramTemp.HasValue,
+            now - startedAt < 12000, !initiallyReady && driver.state == "ready");
+        static string Source(Reading? r) => r == null ? "Нет показаний" : $"{r.device} · {r.name}";
+        info["Драйвер PawnIO"] = driver.description;
+        info["Датчик ЦП"] = Source(cpuSensor);
+        info["Датчик ОЗУ"] = Source(ramSensor);
         var gpuTemp = Find(g, "Temperature", "GPU Core", "GPU Temperature", "GPU Edge", "GPU Package")
             ?? Find(g, "Temperature", "GPU");
-        var ramTemp = rows.Where(r => r.group == "ram" && r.kind == "Temperature").Max(r => r.value);
         var cpuLoad = CpuLoad() ?? Find(c, "Load", "CPU Total");
         var gpuLoad = Find(g, "Load", "GPU Core", "D3D 3D", "GPU 3D", "GPU Utilization")
             ?? g.Where(r => r.kind == "Load" && r.name.Contains("3D")).Max(r => r.value);
@@ -223,7 +244,7 @@ class Sensors : IDisposable
         rows.Insert(0, new("windows/cpu", "cpu", "Windows", "Загрузка ЦП", "Load", cpuLoad));
         rows.Add(new("windows/down", "net", "Windows", "Приём", "Mbps", down));
         rows.Add(new("windows/up", "net", "Windows", "Отправка", "Mbps", up));
-        return new { cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
+        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
     }
     public void Dispose() { if (opened) computer.Close(); }
 }

@@ -14,7 +14,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <Company>Pulse</Company>
     <Description>Мониторинг компьютера</Description>
@@ -22,6 +22,7 @@
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" />
+    <Compile Remove="tests/**/*.cs" />
     <EmbeddedResource Include="ui/*" />
     <EmbeddedResource Include="licenses/*.txt" />
   </ItemGroup>

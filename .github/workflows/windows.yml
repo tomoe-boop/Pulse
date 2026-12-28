@@ -27,6 +27,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Test temperature selection and driver diagnostics
+        run: dotnet run --project tests/Temperatures.Tests.csproj -c Release
+
       - name: Install UI test dependencies
         run: |
           python -m pip install -r requirements-dev.txt

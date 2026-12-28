@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Reflection;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
@@ -39,6 +41,15 @@ sealed class Dashboard : Form
     volatile int interval = 1000;
     Task? reader;
     bool exiting;
+    bool restarting;
+    readonly bool isAdmin = IsAdministrator();
+
+    static bool IsAdministrator()
+    {
+        using var id = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+    }
+
 
     public Dashboard()
     {
@@ -81,7 +92,7 @@ sealed class Dashboard : Form
             var folders = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string)?.Split(Path.PathSeparator);
             var loader = folders?.FirstOrDefault(dir => Path.IsPathFullyQualified(dir) && File.Exists(Path.Combine(dir, "WebView2Loader.dll")));
             if (loader != null) CoreWebView2Environment.SetLoaderDllFolderPath(loader);
-            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseMonitor", "WebView2");
+            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PulseMonitor", isAdmin ? "WebView2-Admin" : "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(null, profile).WaitAsync(TimeSpan.FromSeconds(15), stop.Token);
             if (exiting) return;
             browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor, AllowExternalDrop = false };
@@ -95,7 +106,13 @@ sealed class Dashboard : Form
             web.Settings.IsStatusBarEnabled = false;
             web.Settings.AreHostObjectsAllowed = false;
             web.NewWindowRequested += (_, e) => e.Handled = true;
-            web.NavigationStarting += (_, e) => { if (e.Uri != "about:blank" && !e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
+            bool firstNavigation = true;
+            web.NavigationStarting += (_, e) =>
+            {
+                if (!firstNavigation || (e.Uri != "about:blank" && !e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase)))
+                    e.Cancel = true;
+                firstNavigation = false;
+            };
             web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             web.WebMessageReceived += (_, e) =>
             {
@@ -104,6 +121,9 @@ sealed class Dashboard : Form
                 {
                     case "ready": reader ??= Task.Run(Poll); break;
                     case "pause": paused = true; break;
+                    case "pawnio": BeginInvoke(OpenPawnIo); break;
+                    case "restart": BeginInvoke(() => Restart(false)); break;
+                    case "elevate": BeginInvoke(() => Restart(true)); break;
                     case "resume": paused = false; break;
                     case "1000": case "2000": case "5000": interval = int.Parse(message); break;
                     default:
@@ -135,10 +155,49 @@ sealed class Dashboard : Form
         browser = null;
         paused = false;
         Text = "Pulse — Базовый режим";
-        basic = new BasicView();
+        basic = new BasicView(OpenPawnIo, Restart);
         Controls.Add(basic);
         reader ??= Task.Run(Poll);
     }
+    void OpenPawnIo()
+    {
+        if (exiting) return;
+        // Only open the publisher's page. The user chooses and runs the signed installer.
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("https://pawnio.eu/") { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(this, "Откройте https://pawnio.eu/ в браузере и нажмите Download Now.", "Драйвер PawnIO");
+        }
+    }
+
+    void Restart(bool elevate)
+    {
+        if (exiting || restarting) return;
+        restarting = true;
+        try
+        {
+            var path = Environment.ProcessPath ?? throw new InvalidOperationException("Не найден путь к Pulse.exe.");
+            var launch = new ProcessStartInfo(path)
+            {
+                UseShellExecute = true,
+                Verb = elevate && !isAdmin ? "runas" : "open",
+                WorkingDirectory = AppContext.BaseDirectory
+            };
+            if (Environment.GetCommandLineArgs().Contains("--basic")) launch.ArgumentList.Add("--basic");
+            using var child = Process.Start(launch);
+            if (child != null) Close();
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            // UAC was cancelled. Keep the existing session open.
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось перезапустить Pulse"); }
+        finally { restarting = false; }
+    }
+
     void SaveReport(string csv)
     {
         using var dialog = new SaveFileDialog { Filter = "Таблица CSV|*.csv", FileName = $"Pulse-{DateTime.Now:yyyyMMdd-HHmmss}.csv", DefaultExt = "csv" };
