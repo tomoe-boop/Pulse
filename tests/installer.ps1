@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Installer tests require a disposable GitHub-hosted runner.'
 }
 $setup = (Resolve-Path 'artifacts/Pulse-Setup.exe').Path
-$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.13.0'
+$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.13.1'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Pulse.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'
@@ -86,13 +86,13 @@ Set-ItemProperty -Path $preferences -Name TuningProfile -Value $tuningData
 Set-ItemProperty -Path $preferences -Name VerifiedProfile -Value 'test-profile'
 Set-ItemProperty $key DisplayVersion '1.8.2'
 Install-Pulse 1 0 -UseRegistration
-Assert-Pulse ((Get-ItemProperty $key).DisplayVersion -eq '1.13.0') 'Upgrade version not registered'
+Assert-Pulse ((Get-ItemProperty $key).DisplayVersion -eq '1.13.1') 'Upgrade version not registered'
 Assert-Pulse ((Get-ItemProperty $preferences).VerifiedProfile -eq 'test-profile') 'Profile lost during upgrade'
 Set-ItemProperty $key DisplayVersion '99.0.0'
 $older = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
 Assert-Pulse ($older.ExitCode -ne 0 -and (Get-ItemProperty $key).DisplayVersion -eq '99.0.0') 'Downgrade accepted'
 Assert-PulseInstallation 1 0
-Set-ItemProperty $key DisplayVersion '1.13.0'
+Set-ItemProperty $key DisplayVersion '1.13.1'
 Write-Host 'Quick update, retained profile and downgrade guard OK'
 Install-Pulse 0 1
 Install-Pulse 0 1 -UseRegistration

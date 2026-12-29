@@ -48,7 +48,7 @@ if(demo){
 let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
 let pixelFont=typeof saved?.pixelFont==='boolean'?saved.pixelFont:null;
 $('pixelFont').onchange=e=>{pixelFont=e.target.checked;applyAppearance();savePrefs()};
-const modelNames={gpu:'Стелс',trio:'Трио',halo:'Ореол'};
+const modelNames={gpu:'Дуэт',trio:'Трио',halo:'Ореол'};
 let gpuModel=Object.hasOwn(modelNames,saved?.gpuModel)?saved.gpuModel:'gpu';
 let oled=saved?.oled===true;
 $('oled').onchange=e=>{oled=e.target.checked;applyAppearance();savePrefs()};
@@ -125,10 +125,24 @@ Object.entries(groups).forEach(([k,label])=>$('group').add(new Option(label,k)))
 // Use a single 660x480 coordinate system for the source images and motion layers.
 const models={gpu:art.gpu,trio:'@@trio.webp@@',halo:'@@halo.webp@@'};
 const sheets={gpu:'@@rotors.webp@@',trio:'@@trioFans.webp@@',halo:'@@haloFans.webp@@'};
+// Projected positions on the dual-fan Blender shroud, in the same 660x480
+// coordinates as the still and each animation frame. Keep the lights stationary.
+const duoLights=`<g class="duoLights" fill="none" stroke="currentColor" stroke-linecap="round">
+ <path stroke-width="7" d="M108 233L431 347"/>
+ <path stroke-width="9" d="M283 266L292 233 M352 163L393 141"/>
+ <g transform="matrix(.938 .332 .521 -.597 330 203)" stroke-width="5">
+  <path d="M-125 -103 A103 103 0 0 0 -214 51 M125 103 A103 103 0 0 0 214 -51"/>
+  <path d="M-206 63L-201 69 M206 -63L201 -69"/>
+ </g>
+ <g transform="matrix(.938 .332 .521 -.597 330 187)" stroke-width="4">
+  <circle cx="-125" r="23"/><circle cx="125" r="23"/>
+ </g>
+</g>`;
 $('gpuModels').innerHTML=Object.entries(modelNames).map(([id,name])=>
- `<button data-model="${id}" aria-pressed="${gpuModel===id}"><img alt="" src="${models[id]}">${name}</button>`
+ `<button data-model="${id}" aria-pressed="${gpuModel===id}"><span class="gpuPreview"><img alt="" src="${models[id]}">${id==='gpu'?`<svg aria-hidden="true" viewBox="0 0 660 480">${duoLights}</svg>`:''}</span>${name}</button>`
 ).join('');
 function showModel(){
+ root.dataset.gpuModel=gpuModel;
  art.gpu=models[gpuModel];
  for(const image of all('.gpuArt .still'))image.setAttribute('href',art.gpu);
  for(const image of all('.rotorSheet')){
@@ -140,7 +154,7 @@ function showModel(){
 showModel();
 function hardwareArt(k,cls){
  const rotors=sheets[gpuModel];
- const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>`:
+ const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>${duoLights}`:
  k==='ram'?[`M8 227L456 54`,`M135 295L583 121`].map((path,i)=>{
   const id='led-'+cls+i;
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${i?135:8}" y1="0" x2="${i?583:456}" y2="0">
@@ -450,7 +464,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.13.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.13.1 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();

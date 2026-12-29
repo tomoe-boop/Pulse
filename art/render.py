@@ -87,7 +87,11 @@ def graphics(model):
  for i in range(3):box(-edge-.09,-.71+i*.65,-.08,.08,.51,.22,blk)
  box(0,0,.105,width,2.1,.09,rim,.03)
  box(0,0,.245,width,2.28,.27,black,.095 if triple else .13)
- box(.52,-1.14,.214,2.4,.035,.038,light,.012)
+ # Neutral diffusers on the dual model receive the current theme in the UI.
+ if model=='gpu':
+  box(0,-1.14,.235,3.54,.034,.081,iron,.014)
+ else:
+  box(.52,-1.14,.214,2.4,.035,.038,light,.012)
  blades=[]
  for x in ([-2.31,0,2.31] if triple else [-1.25,1.25]):
   for r,m,h in [(1.086,rim,.395),(1.05,carbon,.415),(.975,black,.428),(.929,blk,.433)]:
@@ -121,9 +125,10 @@ def graphics(model):
    for j in (-1,1):
     box(.166*sign,j*.727,.424,.095,.786,.08,steel,.026,sign*j*.37)
   else:
-   box(0,sign*.77,.411,.22,.69,.05,carbon,.032,-.36)
+   box(0,sign*.815,.406,.64,.59,.049,carbon,.025,-.34*sign)
    for i in range(5):box(sign*(2.37-i*.083),-1.14,.26,.033,.062,.157,alu,.008)
-   for i in range(4):box(sign*(.26-.16*i),sign*.886,.447,.072,.46,.046,steel,.012,-.48)
+   for i in (-1,0,1):
+    box(.184*i,sign*.815,.447,.099,.55,.055,iron if i==0 else steel,.022,-.34*sign)
  if not rotors:
   save(model)
   return
@@ -144,7 +149,7 @@ def graphics(model):
   b.ops.render.render(write_still=True)
 
 for model in ('gpu','trio','halo'):
- graphics(model)
+ if "--duo" not in sys.argv or model=="gpu":graphics(model)
 if rotors or '--gpu-only' in sys.argv:sys.exit(0)
 # Black anodised DIMMs. The UI animates just the two diffusers.
 setup((-5,-9,10),7.05,(.48,.65,1))

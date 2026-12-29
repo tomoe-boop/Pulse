@@ -214,12 +214,17 @@ with sync_playwright() as pw:
     for model in ['trio','gpu','halo']:
         p.click(f'[data-model="{model}"]')
         assert p.locator('#gpuModels [aria-pressed=true]').count()==1
+        assert p.evaluate("""() => [...document.querySelectorAll('.gpuArt .duoLights')].every(g =>
+            (getComputedStyle(g).display !== 'none') === (document.documentElement.dataset.gpuModel === 'gpu'))""")
+        assert p.is_visible('[data-model="gpu"] .duoLights')
         assert p.evaluate("id=>Array.from(document.querySelectorAll('.gpuArt .still')).every(el=>el.getAttribute('href')===document.querySelector('[data-model='+id+'] img').src)",model)
     assert not p.is_checked('#oled')
     p.click('#oled')
     for theme in ['light','ocean','graphite','ice','pine','rose','amber','sunset','aurora','pixel','plum']:
         p.click(f'[data-choice="{theme}"]')
         assert p.get_attribute('html','data-theme')==theme
+        assert p.evaluate("""() => [...document.querySelectorAll('.duoLights path')].every(path =>
+            getComputedStyle(path).stroke === getComputedStyle(document.querySelector('.brand svg')).color)""")
         assert p.locator('[data-choice][aria-pressed=true]').count()==1
     p.wait_for_timeout(350)
     assert p.evaluate("['body','header','#cpu','#prefs'].every(s=>getComputedStyle(document.querySelector(s)).backgroundColor==='rgb(0, 0, 0)')")
