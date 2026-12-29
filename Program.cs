@@ -32,7 +32,7 @@ static class Program
     }
 }
 
-sealed class Dashboard : Form
+sealed class Dashboard : CaptionForm
 {
     WebView2? browser;
     BasicView? basic;
@@ -79,10 +79,10 @@ sealed class Dashboard : Form
 
         tray = new TuningTray(this, () => pending);
         FormClosed += (_, _) => tray.Dispose();
-        HandleCreated += (_, _) => WindowCaption.Apply(Handle, preferences.Theme);
+        HandleCreated += (_, _) => ApplyCaption(preferences.Theme);
         SystemColorsChanged += (_, _) =>
         {
-            if (IsHandleCreated) WindowCaption.Apply(Handle, preferences.Theme);
+            if (IsHandleCreated) ApplyCaption(preferences.Theme);
         };
         Shown += Initialize;
         FormClosing += ClosingDashboard;
@@ -124,6 +124,7 @@ sealed class Dashboard : Form
             if (exiting) return;
             browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor, AllowExternalDrop = false };
             Controls.Add(browser);
+            browser.BringToFront();
             await browser.EnsureCoreWebView2Async(env).WaitAsync(TimeSpan.FromSeconds(15), stop.Token);
             if (exiting) return;
             var web = browser.CoreWebView2;
@@ -196,12 +197,13 @@ sealed class Dashboard : Form
         basic.RequestTuning = RequestTuning;
         if (tuningState != null) basic.SetTuning(tuningState);
         Controls.Add(basic);
+        basic.BringToFront();
         reader ??= Task.Run(Poll);
     }
     void ChangePreferences(Preferences next)
     {
         if (next.Theme != preferences.Theme && IsHandleCreated)
-            WindowCaption.Apply(Handle, next.Theme);
+            ApplyCaption(next.Theme);
         preferences = next;
         interval = next.Rate;
         if (next.Save()) return;

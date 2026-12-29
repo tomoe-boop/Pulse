@@ -194,6 +194,30 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
                 Check(WindowCaption.Apply(form.Handle,theme), "Native caption " + theme);
             Console.WriteLine("Native caption colors OK");
         }
+        using (var custom = new CaptionForm(true) { ShowInTaskbar=false, Width=700, Height=500 })
+        {
+            var content = new Panel { Dock=DockStyle.Fill };
+            custom.Controls.Add(content);
+            content.BringToFront();
+            custom.Show();
+            Application.DoEvents();
+            var strip = custom.Controls.Cast<Control>().Single(c=>c.Dock==DockStyle.Top);
+            Check(content.Top==strip.Bottom && content.Top>0,"Custom title layout");
+            foreach (var theme in new[] {"graphite","ocean","light","plum"})
+            {
+                custom.ApplyCaption(theme);
+                if (!SystemInformation.HighContrast)
+                    Check((strip.BackColor.ToArgb() & 0xffffff)==WindowCaption.Colors(theme).background,"Custom caption "+theme);
+            }
+            Button CaptionButton(string name)=>strip.Controls.OfType<Button>().Single(b=>b.AccessibleName==name);
+            CaptionButton("Развернуть").PerformClick();
+            Check(custom.WindowState==FormWindowState.Maximized,"Maximize");
+            CaptionButton("Восстановить").PerformClick();
+            Check(custom.WindowState==FormWindowState.Normal,"Restore");
+            CaptionButton("Закрыть").PerformClick();
+            Check(custom.IsDisposed,"Caption close");
+            Console.WriteLine("Windows 10 caption OK");
+        }
         using var tray = new TuningTray(form,()=>false);
         form.FormClosing += (_, e) => e.Cancel = tray.HideOnClose(e.CloseReason);
         tray.Update(tuning.Apply("""{"gpuFan":75}"""));
