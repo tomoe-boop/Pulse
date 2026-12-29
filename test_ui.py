@@ -13,6 +13,17 @@ with sync_playwright() as pw:
     p.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' else None)
     p.set_content(html)
     assert p.locator('#status').inner_text()=='Деморежим'
+    # WebView2 gets these sheets later, while the offline demo includes all three.
+    assert p.evaluate("""async () => {
+        for(const button of document.querySelectorAll('#gpuModels button')){
+            const still=button.querySelector('img'), strip=new Image();
+            strip.src=sheets[button.dataset.model];
+            await Promise.all([still.decode(),strip.decode()]);
+            if(still.naturalWidth!==990 || still.naturalHeight!==720 ||
+               strip.naturalWidth!==12*660 || strip.naturalHeight!==480)return false;
+        }
+        return true;
+    }""")
     assert 'Загрузка' not in p.inner_text('body')
     assert all(v=='Нагрузка' for v in p.locator('.load span').all_inner_texts())
     fields=json.loads((root/'ui'/'tuning.json').read_text('utf-8'))
@@ -217,13 +228,16 @@ with sync_playwright() as pw:
         assert p.evaluate("""() => [...document.querySelectorAll('.gpuArt .duoLights')].every(g =>
             (getComputedStyle(g).display !== 'none') === (document.documentElement.dataset.gpuModel === 'gpu'))""")
         assert p.is_visible('[data-model="gpu"] .duoLights')
+        assert p.locator('[data-model="halo"] .haloLights circle').count()==2
+        assert p.evaluate('''model => [...document.querySelectorAll('.gpuArt .haloLights')].every(g =>
+            (getComputedStyle(g).display !== 'none') === (model === 'halo'))''',model)
         assert p.evaluate("id=>Array.from(document.querySelectorAll('.gpuArt .still')).every(el=>el.getAttribute('href')===document.querySelector('[data-model='+id+'] img').src)",model)
     assert not p.is_checked('#oled')
     p.click('#oled')
     for theme in ['light','ocean','graphite','ice','pine','rose','amber','sunset','aurora','pixel','plum']:
         p.click(f'[data-choice="{theme}"]')
         assert p.get_attribute('html','data-theme')==theme
-        assert p.evaluate("""() => [...document.querySelectorAll('.duoLights path')].every(path =>
+        assert p.evaluate("""() => [...document.querySelectorAll('.duoLights path,.haloLights circle,.haloLights path')].every(path =>
             getComputedStyle(path).stroke === getComputedStyle(document.querySelector('.brand svg')).color)""")
         assert p.locator('[data-choice][aria-pressed=true]').count()==1
     p.wait_for_timeout(350)

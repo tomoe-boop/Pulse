@@ -138,8 +138,16 @@ const duoLights=`<g class="duoLights" fill="none" stroke="currentColor" stroke-l
   <circle cx="-125" r="23"/><circle cx="125" r="23"/>
  </g>
 </g>`;
+// Same camera as Duo. The rings sit on the shroud, just above the blades.
+const haloLights=`<g class="haloLights" fill="none" stroke="currentColor">
+ <path stroke-width="7" stroke-linecap="round" d="M108 233L431 347"/>
+ <g transform="matrix(.938 .332 .521 -.597 330 202.4)" stroke-width="8">
+  <circle cx="-125" r="99.1"/><circle cx="125" r="99.1"/>
+ </g>
+</g>`;
+const lighting={gpu:duoLights,trio:'',halo:haloLights};
 $('gpuModels').innerHTML=Object.entries(modelNames).map(([id,name])=>
- `<button data-model="${id}" aria-pressed="${gpuModel===id}"><span class="gpuPreview"><img alt="" src="${models[id]}">${id==='gpu'?`<svg aria-hidden="true" viewBox="0 0 660 480">${duoLights}</svg>`:''}</span>${name}</button>`
+ `<button data-model="${id}" aria-pressed="${gpuModel===id}"><span class="gpuPreview"><img alt="" src="${models[id]}">${lighting[id]?`<svg aria-hidden="true" viewBox="0 0 660 480">${lighting[id]}</svg>`:''}</span>${name}</button>`
 ).join('');
 function showModel(){
  root.dataset.gpuModel=gpuModel;
@@ -154,7 +162,7 @@ function showModel(){
 showModel();
 function hardwareArt(k,cls){
  const rotors=sheets[gpuModel];
- const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>${duoLights}`:
+ const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>${duoLights}${haloLights}`:
  k==='ram'?[`M8 227L456 54`,`M135 295L583 121`].map((path,i)=>{
   const id='led-'+cls+i;
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${i?135:8}" y1="0" x2="${i?583:456}" y2="0">
@@ -464,7 +472,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.13.1 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.13.2 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();

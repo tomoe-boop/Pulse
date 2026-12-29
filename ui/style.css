@@ -640,8 +640,9 @@ html[data-theme=pixel] .brand:before{content:">_";font:26px PulsePixel,monospace
 html:not([data-theme=pixel]) #gpuModels button{border-radius:11px}
 .gpuPreview{position:relative;width:100%;height:68px}
 .gpuPreview img,.gpuPreview svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.duoLights{color:var(--accent);filter:drop-shadow(0 0 6px currentColor)}
-html:not([data-gpu-model=gpu]) .gpuArt .duoLights{display:none}
+.duoLights,.haloLights{color:var(--accent);filter:drop-shadow(0 0 6px currentColor)}
+html:not([data-gpu-model=gpu]) .gpuArt .duoLights,
+html:not([data-gpu-model=halo]) .gpuArt .haloLights{display:none}
 #gpuModels button:hover{background:var(--btn)}
 #gpuModels [aria-pressed=true]{color:var(--accent);border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
 .preview[data-theme=pixel],.preview[data-theme=pixel] span{border-radius:0}

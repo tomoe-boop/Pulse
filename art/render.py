@@ -75,6 +75,12 @@ def graphics(model):
  setup((4,-9,9) if triple else (5,-9,8.5),7.85 if triple else 6.15,(.56,.69,.97))
  sc=b.context.scene
  sc.view_settings.view_transform='AgX'
+ sc.cycles.samples=48
+ sc.cycles.max_bounces=2
+ sc.cycles.use_adaptive_sampling=True
+ sc.cycles.adaptive_threshold=.055
+ sc.cycles.adaptive_min_samples=8
+ sc.render.resolution_percentage=150
  black=mat((.005,.006,.009),.65,.36)
  rim=mat((.09,.106,.13),.8,.22)
  carbon=mat((.015,.018,.024),.52,.38)
@@ -87,8 +93,8 @@ def graphics(model):
  for i in range(3):box(-edge-.09,-.71+i*.65,-.08,.08,.51,.22,blk)
  box(0,0,.105,width,2.1,.09,rim,.03)
  box(0,0,.245,width,2.28,.27,black,.095 if triple else .13)
- # Neutral diffusers on the dual model receive the current theme in the UI.
- if model=='gpu':
+ # Neutral diffusers on the two-fan models receive the current theme in the UI.
+ if not triple:
   box(0,-1.14,.235,3.54,.034,.081,iron,.014)
  else:
   box(.52,-1.14,.214,2.4,.035,.038,light,.012)
@@ -97,10 +103,9 @@ def graphics(model):
   for r,m,h in [(1.086,rim,.395),(1.05,carbon,.415),(.975,black,.428),(.929,blk,.433)]:
    disk(x,0,h,r,.03,m)
   if halo:
-   for j in range(48):
-    a=j*2*pi/48
-    rgb=tuple(.004+.87*(.5+.5*cos(a+k+x))**3 for k in (0,-2.094,2.094))
-    box(x+.991*cos(a),.991*sin(a),.454,.132,.075,.025,mat(rgb,.12,.24,2.2),.006,a+pi/2)
+   # The two light rings use the live theme accent in the WebView.
+   b.ops.mesh.primitive_torus_add(major_radius=.991,minor_radius=.036,major_segments=128,minor_segments=12,location=(x,0,.454))
+   finish(b.context.object,iron,0)
   for i in range(11):
    a=i*2*pi/11
    verts=[]
@@ -135,8 +140,9 @@ def graphics(model):
  # One blade pitch forms a seamless loop. Hubs stay fixed to the shroud.
  from mathutils import Matrix
  sc=b.context.scene
- sc.render.resolution_percentage=50
- sc.cycles.samples=12
+ sc.render.resolution_percentage=100
+ sc.render.use_persistent_data=True
+ sc.cycles.samples=24
  sc.render.image_settings.file_format='PNG'
  sc.render.image_settings.color_mode='RGBA'
  folder=os.path.join(out,'../artifacts/rotors',model)
