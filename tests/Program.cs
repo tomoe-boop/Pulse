@@ -187,6 +187,19 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         Press("Сбросить по умолчанию");
         Check(fan.Value == 0 && pwm==49, "Reset returns auto");
         Console.WriteLine("Basic tuning tab OK");
+        if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22000) && !SystemInformation.HighContrast)
+        {
+            [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+            static extern int DwmGetWindowAttribute(nint hwnd,int attribute,out int color,int size);
+            foreach (var (theme, color) in new[] { ("light",0xffffff), ("ocean",0x2e1c0b),
+                        ("plum",0x281921), ("graphite",0x1b1615) })
+            {
+                WindowCaption.Apply(form.Handle,theme);
+                Check(DwmGetWindowAttribute(form.Handle,35,out var actual,4)==0 && actual==color,
+                    "Native caption " + theme);
+            }
+            Console.WriteLine("Native caption colors OK");
+        }
         using var tray = new TuningTray(form,()=>false);
         form.FormClosing += (_, e) => e.Cancel = tray.HideOnClose(e.CloseReason);
         tray.Update(tuning.Apply("""{"gpuFan":75}"""));

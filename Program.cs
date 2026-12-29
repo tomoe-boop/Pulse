@@ -79,6 +79,11 @@ sealed class Dashboard : Form
 
         tray = new TuningTray(this, () => pending);
         FormClosed += (_, _) => tray.Dispose();
+        HandleCreated += (_, _) => WindowCaption.Apply(Handle, preferences.Theme);
+        SystemColorsChanged += (_, _) =>
+        {
+            if (IsHandleCreated) WindowCaption.Apply(Handle, preferences.Theme);
+        };
         Shown += Initialize;
         FormClosing += ClosingDashboard;
     }
@@ -195,6 +200,8 @@ sealed class Dashboard : Form
     }
     void ChangePreferences(Preferences next)
     {
+        if (next.Theme != preferences.Theme && IsHandleCreated)
+            WindowCaption.Apply(Handle, next.Theme);
         preferences = next;
         interval = next.Rate;
         if (next.Save()) return;
