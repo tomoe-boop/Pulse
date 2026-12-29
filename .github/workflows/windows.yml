@@ -172,7 +172,7 @@ jobs:
           set -o pipefail
           docker pull clamav/clamav:stable
           docker run --rm -v pulse-db:/var/lib/clamav --entrypoint freshclam clamav/clamav:stable || echo "::warning::Using bundled ClamAV signatures after update failure"
-          docker run --rm --network none -v pulse-db:/var/lib/clamav:ro -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --max-filesize=200M --max-scansize=2048M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
+          docker run --rm --network none -v pulse-db:/var/lib/clamav:ro -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --max-filesize=512M --max-scansize=4095M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
           grep -Eq '^Infected files: +0$' scan.txt
       - uses: actions/upload-artifact@v4
         if: always()
