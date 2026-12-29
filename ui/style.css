@@ -486,8 +486,8 @@ html[data-oled=on][data-theme=light]{
 .rotorSheet{display:none}
 @keyframes rotateFans{to{transform:translateX(-7920px)}}
 @keyframes spectrum{to{filter:hue-rotate(360deg)}}
-[data-motion=on] .gpuArt .still{display:none}
-[data-motion=on] .rotorSheet{display:block;animation:rotateFans .38s steps(12,end) infinite}
+[data-motion=on] .gpuArt:has(.rotorSheet[href]) .still{display:none}
+[data-motion=on] .rotorSheet[href]{display:block;animation:rotateFans .38s steps(12,end) infinite}
 [data-motion=on] .ledStrip{animation:spectrum 4.8s linear infinite}
 [data-motion=on] .ledStrip:last-child{animation-delay:-.9s}
 html.background .hardware *{animation-play-state:paused}

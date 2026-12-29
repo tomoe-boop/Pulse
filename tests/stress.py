@@ -1,4 +1,5 @@
 """Run shaders on a software adapter and exercise the WebView2 controller with test telemetry."""
+import base64
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
@@ -9,6 +10,12 @@ stub = """window.messages=[];window.chrome??={};window.chrome.webview={
  addEventListener:(k,cb)=>window.postSample=d=>cb({data:d}),
  postMessage:s=>window.messages.push(s)};"""
 native = html.replace((root / 'demo.js').read_text('utf-8'), stub)
+art = {}
+for key in ('rotors', 'fur', 'compute', 'scene'):
+    image = (root / 'ui' / (key + '.webp')).read_bytes()
+    art[key] = 'data:image/webp;base64,' + base64.b64encode(image).decode()
+    native = native.replace(art[key], '')
+print('Initial document size', len(native.encode('utf-16-le')))
 # Only in the isolated test document. The application rejects software rendering.
 native = native.replace('failIfMajorPerformanceCaveat:true', 'failIfMajorPerformanceCaveat:false')
 
@@ -19,6 +26,9 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_content(native)
+    assert page.evaluate('messages.includes("ready") && !messages.includes("stress-posters")')
+    assert page.is_visible('#gpu .still')
+    page.evaluate('rotors=>postSample({type:"fans",rotors})', art.pop('rotors'))
     for mode in ['fur', 'compute', 'scene', 'fault']:
         counts, colors = page.evaluate("""async mode=>{
           const c=document.createElement('canvas');c.width=192;c.height=108;
@@ -52,6 +62,10 @@ with sync_playwright() as pw:
     assert page.is_visible('#gpu .still') and not page.is_visible('#gpu .rotorSheet')
     page.click('[data-page=stress]')
     page.click('[data-mode=compute]')
+    assert page.evaluate('messages.includes("stress-posters")')
+    page.evaluate('art=>postSample({type:"posters",...art})', art)
+    page.evaluate('document.querySelector("#poster").decode()')
+    assert page.get_attribute('#poster', 'src') == art['compute']
     page.evaluate("""()=>{
       // Keep the simulated sensor clock independent of software shader compilation time.
       const fixed=Date.now();Date.now=()=>fixed;

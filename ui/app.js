@@ -117,8 +117,9 @@ const pct=n=>Math.min(100,Math.max(0,n||0));
 function status(text,color){$('status').textContent=text;$('status').style.setProperty('--lamp',color)}
 Object.entries(groups).forEach(([k,label])=>$('group').add(new Option(label,k)));
 // Use a single 660x480 coordinate system for the source images and motion layers.
+let rotors='@@rotors.webp@@';
 function hardwareArt(k,cls){
- const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" href="@@rotors.webp@@"/></svg>`:
+ const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>`:
  k==='ram'?[`M96 208L435 102`,`M173 286L512 181`].map((path,i)=>{
   const id='led-'+cls+i;
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="526" y2="0">
@@ -433,7 +434,12 @@ if(demo){
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
-  if(payload.type==='background'){background=payload.hidden;renderSnow();root.classList.toggle('background',background);
+  if(payload.type==='fans'){
+   rotors=payload.rotors;
+   for(const image of all('.rotorSheet'))image.setAttribute('href',rotors);
+  }
+  else if(payload.type==='posters')stress.setPosters(payload);
+  else if(payload.type==='background'){background=payload.hidden;renderSnow();root.classList.toggle('background',background);
    if(background)stress.stop('Окно свёрнуто')}
   else if(payload.type==='memory-clean')cleanResult(payload);
   else if(payload.type==='tuning-state'){

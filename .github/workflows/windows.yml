@@ -91,6 +91,9 @@ jobs:
                 if ($app.HasExited) { throw "Pulse exited early in $mode mode" }
               } until ($app.MainWindowTitle.StartsWith('Pulse') -or (Get-Date) -gt $limit)
               if (!$app.MainWindowTitle.StartsWith('Pulse')) { throw "No Pulse window in $mode mode" }
+              if ($mode -eq 'default' -and $app.MainWindowTitle -ne 'Pulse — Мониторинг компьютера') {
+                throw "WebView2 did not signal ready, got $($app.MainWindowTitle)"
+              }
               Start-Sleep -Seconds 5
               $app.Refresh()
               if ($app.HasExited -or !$app.Responding) { throw "Pulse unresponsive in $mode mode" }

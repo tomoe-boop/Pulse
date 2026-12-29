@@ -9,9 +9,9 @@ const stress=(()=>{
  const start=$('startTest'),cancel=$('stopTest'),confirm=$('testConfirm'),note=$('testNote');
  const metrics={gpuTemp:'Температура',gpuLoad:'Нагрузка',gpuClock:'Частота ядра',gpuPower:'Мощность',
   gpuFanRpm:'Вентилятор',hotspot:'Горячая точка'};
- let selected='fur',run=null,result=null;
+ let selected='fur',run=null,result=null,requested=false;
  modesBox.innerHTML=Object.entries(modes).map(([id,m])=>
-  `<button data-mode="${id}" aria-pressed="false"><img src="${m.image}" alt=""><span><b>${m.label}</b><small>${m.description}</small></span>${icon('check')}</button>`).join('');
+  `<button data-mode="${id}" aria-pressed="false"><img alt=""><span><b>${m.label}</b><small>${m.description}</small></span>${icon('check')}</button>`).join('');
  $('testArt').innerHTML=hardwareArt('gpu','stressArt');
  $('testStats').innerHTML=Object.entries(metrics).map(([key,title])=>
   `<div><span>${title}</span><b id="live-${key}">—</b></div>`).join('');
@@ -57,7 +57,18 @@ const stress=(()=>{
   }
   $('testTrace').innerHTML=markup;
  }
+ function setPosters(images){
+  for(const button of modesBox.children){
+   const id=button.dataset.mode;
+   if(images?.[id])modes[id].image=images[id];
+   if(modes[id].image)button.querySelector('img').src=modes[id].image;
+  }
+  if(modes[selected].image)$('poster').src=modes[selected].image;
+ }
  function refresh(){
+  if(page==='stress'&&!modes.fur.image&&!requested){
+   requested=true;send('stress-posters');
+  }
   $('testGpu').textContent=data.gpuName||'Определяем устройство…';
   const values=[units(data.gpuTemp),val(data.gpuLoad,'%'),val(data.gpuClock,'МГц'),
    val(data.gpuPower,'Вт'),val(data.gpuFanRpm,'об/мин'),units(data.hotspot)];
@@ -78,7 +89,7 @@ const stress=(()=>{
   if(run)return;
   selected=id;result=null;
   for(const b of modesBox.children)b.setAttribute('aria-pressed',String(b.dataset.mode===id));
-  $('poster').src=modes[id].image;
+  if(modes[id].image)$('poster').src=modes[id].image;
   $('sceneTitle').textContent=modes[id].name;
   $('phase').textContent='Предпросмотр';
   $('speed').textContent='WebGL 2';
@@ -100,8 +111,10 @@ const stress=(()=>{
   run.hadHotspot ||= data.hotspot>0;
   run.hadMemory ||= data.gpuMemoryTemp>0;
  }
+ const plural=new Intl.PluralRules('ru');
+ const frameForms={one:'кадр',few:'кадра',many:'кадров',other:'кадра'};
  function numbers(r){
-  const values=[r.frames+' кадров','пик '+units(r.peak)];
+  const values=[r.frames+' '+frameForms[plural.select(r.frames)],'пик '+units(r.peak)];
   if(selected==='compute')values.push('проверок: '+r.checked,'ошибок: '+r.errors);
   return values.join(' · ');
  }
@@ -202,6 +215,6 @@ const stress=(()=>{
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&run)stop('Остановлено вручную')});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('Окно скрыто')});
  window.addEventListener('pagehide',()=>stop('Окно закрыто'));
- choose(selected);
- return {sample,refresh,stop};
+ setPosters();choose(selected);
+ return {sample,refresh,stop,setPosters};
 })();

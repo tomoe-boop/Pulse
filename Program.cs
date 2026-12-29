@@ -63,7 +63,7 @@ sealed class Dashboard : CaptionForm
 
     public Dashboard()
     {
-        Text = "Pulse — Мониторинг компьютера";
+        Text = "Запуск Pulse…";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         monitor = new MonitoringService(Send,state =>
         {
@@ -126,19 +126,37 @@ sealed class Dashboard : CaptionForm
         s.CopyTo(bytes);
         return bytes.ToArray();
     }
-    string Page()
+    // WebView2 has a fixed limit on NavigateToString. Keep the extra images
+    // out of the initial script and deliver them from the executable on demand.
+    static string Webp(string name) => "data:image/webp;base64," + Convert.ToBase64String(Resource(name + ".webp"));
+    static string Page(string settings, bool installed)
     {
         static string Read(string name) => Encoding.UTF8.GetString(Resource(name));
         var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"))
             .Replace("/*TUNING_SCRIPT*/", Read("tuning.js"))
             .Replace("/*GPU_ENGINE*/", Read("gpu-engine.js")).Replace("/*STRESS_SCRIPT*/", Read("stress.js"));
-        foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "rotors.webp", "fur.webp", "compute.webp", "scene.webp", "manrope.ttf" })
-            page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
-        page = page.Replace("/*PREFS*/", "window.pulseSettings=" + preferences.ToJson() + ";");
+        foreach (var name in new[] { "cpu", "gpu", "ram" })
+            page = page.Replace("@@" + name + ".webp@@", Webp(name));
+        foreach (var name in new[] { "rotors", "fur", "compute", "scene" })
+            page = page.Replace("@@" + name + ".webp@@", "");
+        page = page.Replace("@@manrope.ttf@@", "data:font/ttf;base64," + Convert.ToBase64String(Resource("manrope.ttf")));
+        page = page.Replace("/*PREFS*/", "window.pulseSettings=" + settings + ";");
         page = page.Replace("/*TUNING_FIELDS*/", JsonSerializer.Serialize(TuningProfile.Fields, JsonSerializerOptions.Web))
             .Replace("/*TUNING_VALUES*/", "null");
-        return Installed ? page.Replace("<body>", "<body data-installed>") : page;
+        return installed ? page.Replace("<body>", "<body data-installed>") : page;
     }
+    async Task SendArtworkAsync(bool posters)
+    {
+        try
+        {
+            string json = await Task.Run(() => posters
+                ? JsonSerializer.Serialize(new { type = "posters", fur = Webp("fur"), compute = Webp("compute"), scene = Webp("scene") })
+                : JsonSerializer.Serialize(new { type = "fans", rotors = Webp("rotors") }), stop.Token);
+            if (!exiting) browser?.CoreWebView2?.PostWebMessageAsJson(json);
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); } // The static artwork remains available.
+    }
+
     async void Initialize(object? sender, EventArgs args)
     {
         try
@@ -181,7 +199,13 @@ sealed class Dashboard : CaptionForm
                 var message = e.TryGetWebMessageAsString();
                 switch (message)
                 {
-                    case "ready": reader ??= Task.Run(() => monitor.Run(stop.Token)); break;
+                    case "ready":
+                        if (reader != null) break;
+                        Text = "Pulse — Мониторинг компьютера";
+                        reader = Task.Run(() => monitor.Run(stop.Token));
+                        _ = SendArtworkAsync(false);
+                        break;
+                    case "stress-posters": _ = SendArtworkAsync(true); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
                     case "stress-open": stressPage = true; monitor.SetRate(1000); break;
                     case "stress-close": stressPage = false; monitor.SetRate(preferences.Rate); break;
@@ -211,7 +235,11 @@ sealed class Dashboard : CaptionForm
             {
                 if (!e.IsSuccess && !exiting) BeginInvoke(StartBasic);
             };
-            web.NavigateToString(Page());
+            var settings = preferences.ToJson();
+            var installed = Installed;
+            var page = await Task.Run(() => Page(settings, installed), stop.Token);
+            if (exiting) return;
+            web.NavigateToString(page);
             // If the web page cannot complete the ready handshake, keep the monitor usable.
             await Task.Delay(TimeSpan.FromSeconds(10), stop.Token);
             if (reader == null) StartBasic();
