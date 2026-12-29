@@ -105,7 +105,7 @@ with sync_playwright() as pw:
         supported=[dict(f,current=settings.get(f['id'],f['initial']),active=f['id'] in settings,
             source='driver') for f in fields if f['id'] in ('gpuTempLimit','ramFan','gpuMemory','gpuCore')]
         supported[0].update(label='Смещение ядра',min=-150,max=250,step=5,current=0)
-        p.evaluate('s=>postSample(s)',dict(type='tuning-state',controls=supported,machine='Ryzen 5 5600 · MSI B550',saved=saved,
+        p.evaluate('s=>postSample(s)',dict(type='tuning-state',controls=supported,voltageTool='AMD Ryzen Master',machine='Ryzen 5 5600 · MSI B550',saved=saved,
             reasons={'cpuVoltage':'BIOS / UEFI'},message='' if success else 'Ошибка записи',success=success))
     provide()
     assert p.locator('#tuning input[type=range]').count()==4
@@ -151,9 +151,9 @@ with sync_playwright() as pw:
     p.click('#verifyProfile')
     assert p.evaluate("messages.at(-1)")=='tuning-verify'
     provide()
-    assert p.is_visible('#openRyzen') and p.is_disabled('#compareV')
-    p.click('#openRyzen')
-    assert p.evaluate("messages.at(-1)")=='ryzen-master'
+    assert p.is_visible('#openVoltageTool') and p.is_disabled('#compareV')
+    p.click('#openVoltageTool')
+    assert p.evaluate("messages.at(-1)")=='voltage-tool'
     def voltage(v):
         p.evaluate("""v=>postSample({cpuName:'Ryzen 5 5600',cpuTemp:45,uptime:7402,rows:[
         {id:'vid',group:'cpu',name:'Core VID',kind:'Voltage',value:1.45},
@@ -166,6 +166,10 @@ with sync_playwright() as pw:
     voltage(None)
     assert p.inner_text('#cpuVoltageValue')=='—' and 'недоступен' in p.inner_text('#voltageDelta')
     p.click('#compareV')
+    p.evaluate("""postSample({type:'tuning-state',success:true,controls:[],voltageTool:'Intel XTU',reasons:{}})""")
+    assert 'Intel XTU' in p.inner_text('#openVoltageTool')
+    p.evaluate("""postSample({type:'tuning-state',success:true,controls:[],voltageTool:'',reasons:{cpuVoltage:'Процессор не поддерживает'}})""")
+    assert not p.locator('#openVoltageTool').count() and 'Процессор не поддерживает' in p.inner_text('#tune-cpu')
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
     provide(success=False)

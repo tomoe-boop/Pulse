@@ -183,7 +183,7 @@ sealed class Dashboard : CaptionForm
                     case "ready": reader ??= Task.Run(() => monitor.Run(stop.Token)); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
                     case "pause": monitor.Pause(true); break;
-                    case "ryzen-master": BeginInvoke(OpenRyzenMaster); break;
+                    case "voltage-tool": BeginInvoke(OpenVoltageTool); break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
                     case "restart": BeginInvoke(() => Restart(false)); break;
                     case "elevate": BeginInvoke(() => Restart(true)); break;
@@ -298,10 +298,11 @@ sealed class Dashboard : CaptionForm
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось запустить удаление Pulse"); }
     }
 
-    void OpenRyzenMaster()
+    void OpenVoltageTool()
     {
-        if (exiting || pending || tuningState == null ||
-            !tuningState.machine.Contains("Ryzen", StringComparison.OrdinalIgnoreCase)) return;
+        if (exiting || pending || tuningState == null) return;
+        string tool = tuningState.voltageTool;
+        if (tool.Length == 0) return;
         if (tuningState.Active)
         {
             MessageBox.Show(this,"Сначала сбросьте активные настройки Pulse, чтобы исключить конфликт управления.","Pulse");
@@ -310,23 +311,30 @@ sealed class Dashboard : CaptionForm
         try
         {
             // Only consider the vendor's fixed Program Files location, never a path from WebView.
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "AMD","RyzenMaster","bin");
-            string? path = new[]{"AMD Ryzen Master.exe","RyzenMaster.exe"}
-                .Select(name=>Path.Combine(folder,name)).FirstOrDefault(File.Exists);
+            bool intel = tool == "Intel XTU";
+            string url = intel
+                ? "https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html"
+                : "https://www.amd.com/en/products/software/ryzen-master.html";
+            string[] candidates = intel
+                ? [@"Intel\Intel(R) Extreme Tuning Utility\Client\XtuUiLauncher.exe",
+                   @"Intel\Intel(R) Extreme Tuning Utility\Client\XtuUi.exe"]
+                : [@"AMD\RyzenMaster\bin\AMD Ryzen Master.exe", @"AMD\RyzenMaster\bin\RyzenMaster.exe"];
+            string? path = new[]{Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86}
+                .Select(Environment.GetFolderPath).Where(Path.IsPathFullyQualified)
+                .SelectMany(root=>candidates.Select(file=>Path.Combine(root,file))).FirstOrDefault(File.Exists);
             if (path == null)
             {
-                if (MessageBox.Show(this,"Ryzen Master не найден в стандартной папке. Открыть страницу AMD в браузере?",
+                if (MessageBox.Show(this,$"{tool} не найден в стандартной папке. Открыть сайт производителя?",
                     "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Question) == DialogResult.Yes)
-                    Process.Start(new ProcessStartInfo("https://www.amd.com/en/products/software/ryzen-master.html")
+                    Process.Start(new ProcessStartInfo(url)
                         { UseShellExecute=true })?.Dispose();
                 return;
             }
-            if (MessageBox.Show(this,"Открыть AMD Ryzen Master?\n\nНапряжение меняется в Ryzen Master, если это поддерживается. Pulse не сможет отменить эти изменения. Неверные значения могут повредить процессор. Сохраните работу.",
+            if (MessageBox.Show(this,$"Открыть {tool}?\n\nНапряжение меняется в {tool}, если это поддерживается. Pulse не сможет отменить эти изменения. Неверные значения могут повредить процессор. Сохраните работу.",
                 "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            Process.Start(new ProcessStartInfo(path){UseShellExecute=true,WorkingDirectory=folder})?.Dispose();
+            Process.Start(new ProcessStartInfo(path){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path)!})?.Dispose();
         }
-        catch (Exception ex) { MessageBox.Show(this,ex.Message,"Не удалось открыть Ryzen Master"); }
+        catch (Exception ex) { MessageBox.Show(this,ex.Message,"Не удалось открыть " + tool); }
     }
 
     void OpenPawnIo()

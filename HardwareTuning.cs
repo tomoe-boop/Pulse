@@ -19,6 +19,7 @@ internal sealed record TuningState(TuningOption[] controls, Dictionary<string,st
     Dictionary<string,int>? saved = null, string profile = "", string machine = "")
 {
     public string type => "tuning-state";
+    public string voltageTool => CpuVoltage.Tool(machine.Split('·')[0]);
     internal bool Active => controls.Any(c => c.active);
     internal string? Describe(string command)
     {

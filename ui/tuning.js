@@ -3,7 +3,7 @@ const tuning=(()=>{
  const schema=window.tuningFields;
  const devices={gpu:'Видеокарта',cpu:'Процессор (CPU)',ram:'Оперативная память (ОЗУ)'};
  const defaults=Object.fromEntries(schema.map(f=>[f.id,f.initial]));
- let saved={},ryzen=false,reference=null;
+ let saved={},voltageTool='',reference=null;
  let fields=[],applied={},draft={},busy=false,active=false;
  const state=$('profileState'),apply=$('applyTuning'),reset=$('resetTuning');
  const scale=f=>f.unit==='В'?1000:1;
@@ -15,7 +15,7 @@ const tuning=(()=>{
   if(f.disabled)return `<div class="tuneField unavailable">
     <div class="row"><label>${icon(symbol)}${esc(f.label)}</label><output id="${f.id}Value">—</output></div>
     <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span>
-    ${f.id==='cpuVoltage'&&ryzen?`<div class="voltageActions"><button class="outlined" id="openRyzen">Ryzen Master ${icon('external')}</button>
+    ${f.id==='cpuVoltage'&&voltageTool?`<div class="voltageActions"><button class="outlined" id="openVoltageTool">${esc(voltageTool)} ${icon('external')}</button>
       <button class="outlined" id="compareV" disabled>Сравнить</button></div><small id="voltageDelta"></small>`:''}</div>`;
   const factor=scale(f);
   return `<div class="tuneField">
@@ -42,8 +42,8 @@ const tuning=(()=>{
    ${k==='gpu'?'':loadChart(k)}
   </article>`).join('');
 
- if($('openRyzen')){
-  $('openRyzen').onclick=()=>send('ryzen-master');
+ if($('openVoltageTool')){
+  $('openVoltageTool').onclick=()=>send('voltage-tool');
   $('compareV').onclick=()=>{
    reference=reference?null:vcore();
    updateReadings();
@@ -90,7 +90,7 @@ const tuning=(()=>{
  }
  function receive(payload){
   busy=false;
-  ryzen=/ryzen/i.test(payload.machine||'');
+  voltageTool=payload.voltageTool||'';
   saved=payload.saved||{};
   $('hardwareProfile').hidden=false;
   $('machineName').textContent=payload.machine||'Текущий компьютер';
@@ -202,9 +202,9 @@ const tuning=(()=>{
    ramClock:read('ram','Clock','Memory Clock','DRAM Clock'),ramVoltage:read('board','Voltage','DRAM Voltage','VDIMM'),
    ramFan:read('board','Control','DIMM Fan','DRAM Fan','RAM Fan')
   };
-  if($('openRyzen')){
+  if($('openVoltageTool')){
    const sensor=vcore();
-   $('openRyzen').disabled=active||busy;
+   $('openVoltageTool').disabled=active||busy;
    $('compareV').disabled=!reference&&(!sensor||paused);
    $('compareV').textContent=reference?'Сброс замера':'Сравнить';
    $('compareV').title='Зафиксировать текущее напряжение. Сравнивайте при одинаковой нагрузке.';
@@ -218,7 +218,7 @@ const tuning=(()=>{
    const atLimit=f.id==='gpuTempLimit'&&applied[f.id]!=null&&valid(n)&&n>=applied[f.id];
    el.classList.toggle('limitReached',atLimit);
    el.textContent=valid(n)?(paused?'Пауза ':atLimit?'⚠ ':'Сейчас ')+reading:'';
-   if(f.id==='cpuVoltage'&&$('openRyzen')&&valid(n))el.textContent=(paused?'Пауза · ':'Датчик · ')+vcore().name;
+   if(f.id==='cpuVoltage'&&$('openVoltageTool')&&valid(n))el.textContent=(paused?'Пауза · ':'Датчик · ')+vcore().name;
    el.title=valid(n)?'По датчику — '+reading:'';
   }
  }

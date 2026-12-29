@@ -244,6 +244,11 @@ Check(reconnect.Protect(true) is {success:false} && reconnect.Active && reconnec
 offline=false;
 externalClock=10;
 Check(!reconnect.Reset().success && !reconnect.Active && externalClock==10,"Preserve external changes on reconnect");
+Check(CpuVoltage.Tool("AMD Ryzen 5 5600 6-Core Processor")=="AMD Ryzen Master","Ryzen desktop");
+Check(CpuVoltage.Tool("AMD Ryzen 5 5600H")=="" && CpuVoltage.Tool("AMD Ryzen 7 7800X3D")=="","Mobile and locked Ryzen");
+Check(CpuVoltage.Tool("Intel(R) Core(TM) i7-14700KF")=="Intel XTU" &&
+      CpuVoltage.Tool("Intel(R) Core(TM) Ultra 9 285K")=="Intel XTU","Listed Intel models");
+Check(CpuVoltage.Tool("Intel(R) Core(TM) i5-12400F")=="" && CpuVoltage.Tool("Unknown")=="","No unsupported controls");
 MonitoringChecks.Run();
 Console.WriteLine("Hardware tuning and profile checks passed");
 #if WINDOWS

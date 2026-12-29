@@ -9,6 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../CpuVoltage.cs" />
     <Compile Include="../HardwareTuning.cs" />
     <Compile Include="../MonitoringService.cs" />
     <Compile Include="../TuningSafety.cs" />
