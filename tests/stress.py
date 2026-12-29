@@ -11,10 +11,11 @@ stub = """window.messages=[];window.chrome??={};window.chrome.webview={
  postMessage:s=>window.messages.push(s)};"""
 native = html.replace((root / 'demo.js').read_text('utf-8'), stub)
 art = {}
-for key in ('rotors', 'fur', 'compute', 'scene'):
+for key in ('rotors', 'haloFans', 'trioFans', 'fur', 'compute', 'scene'):
     image = (root / 'ui' / (key + '.webp')).read_bytes()
     art[key] = 'data:image/webp;base64,' + base64.b64encode(image).decode()
     native = native.replace(art[key], '')
+assert len(native.encode('utf-16-le')) < 2*1024*1024
 print('Initial document size', len(native.encode('utf-16-le')))
 # Only in the isolated test document. The application rejects software rendering.
 native = native.replace('failIfMajorPerformanceCaveat:true', 'failIfMajorPerformanceCaveat:false')
@@ -29,6 +30,13 @@ with sync_playwright() as pw:
     assert page.evaluate('messages.includes("ready") && !messages.includes("stress-posters")')
     assert page.is_visible('#gpu .still')
     page.evaluate('rotors=>postSample({type:"fans",rotors})', art.pop('rotors'))
+    page.click('#settings')
+    page.click('[data-model="trio"]')
+    page.evaluate('rotors=>postSample({type:"fans",model:"halo",rotors})',art.pop('haloFans'))
+    assert page.get_attribute('#gpu .rotorSheet','href') is None
+    page.evaluate('rotors=>postSample({type:"fans",model:"trio",rotors})',art.pop('trioFans'))
+    assert page.get_attribute('#gpu .rotorSheet','href')
+    page.click('#close')
     for mode in ['fur', 'compute', 'scene', 'fault']:
         counts, colors = page.evaluate("""async mode=>{
           const c=document.createElement('canvas');c.width=192;c.height=108;

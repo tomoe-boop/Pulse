@@ -111,6 +111,13 @@ Check(MemoryCleaner.Summary(500, 300, 0, true).Contains("500 → 300 МБ · Т�
 Check(MemoryCleaner.Summary(300, 500, 1, true).EndsWith("— 2"), "Pulse counted once");
 Check(MemoryCleaner.Summary(300, null, 2, false).Contains("недоступен"), "Do not invent an unavailable reading");
 #if WINDOWS
+foreach (var model in new[] { "gpu", "trio", "halo" })
+{
+    var look = new Preferences(GpuModel: model, PixelFont: true);
+    Check(Preferences.Parse(look.ToJson()) == look, "Restore appearance " + model);
+}
+Check(Preferences.Parse("{}")?.GpuModel == "gpu", "Legacy GPU artwork");
+Check(Preferences.Parse(new Preferences(GpuModel: "invalid").ToJson()) == null, "Reject unknown GPU artwork");
 var prefs = new Preferences("ice", false, "F", 2000, true, true);
 Check(Preferences.Parse(prefs.ToJson()) == prefs, "Restore validated preferences");
 foreach (var name in new[] { "sunset", "aurora", "pixel" })

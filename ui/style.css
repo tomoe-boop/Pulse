@@ -7,10 +7,10 @@
 [data-theme="pine"]{--bg:#0c1916;--header:#11231f;--card:#172e28;--btn:#203c33;--selected:#2e5144;--text:#effff8;--muted:#accdbf;--accent:#70ecae;--ink:#082819;--cpu:#70ecae;--gpu:#ffc278;--ram:#78cfff;--disk:#ffc278;--disk2:#78cfff;}
 [data-theme="rose"]{--bg:#23141d;--header:#2b1923;--card:#38202e;--btn:#462939;--selected:#5d344a;--text:#fff3f8;--muted:#dfbccc;--accent:#ff9abd;--ink:#340b21;--cpu:#ff9abd;--gpu:#d0adff;--ram:#79e5ce;--disk:#d0adff;--disk2:#79e5ce;}
 [data-theme="amber"]{--bg:#1c1711;--header:#251f16;--card:#30281e;--btn:#403527;--selected:#564633;--text:#fff9ea;--muted:#d3c3a9;--accent:#ffc360;--ink:#2f1904;--cpu:#ffc360;--gpu:#ff937f;--ram:#88dfdd;--disk:#ff937f;--disk2:#88dfdd;}
-@font-face{font-family:PulsePixel;src:url("@@pixel.ttf@@");unicode-range:U+0030-0039;font-display:swap}
+@font-face{font-family:PulsePixel;src:url("@@pixel.ttf@@");font-display:swap}
 [data-theme="sunset"]{color-scheme:dark;--bg:#20131c;--header:#301c25;--card:#39212a;--btn:#482b35;--selected:#623647;--text:#fff6ea;--muted:#e4bdba;--accent:#ff986e;--ink:#2a100b;--cpu:#ff986e;--gpu:#ff7fad;--ram:#ffd679;--disk:#ffabc1;--disk2:#ffbb82;--ok:#89edc4;--demo:#ffd778;--danger:#ff9895;--shadow:#0003}
 [data-theme="aurora"]{color-scheme:dark;--bg:#08181f;--header:#0a222c;--card:#102d36;--btn:#173946;--selected:#204d56;--text:#f0fffb;--muted:#acd1d6;--accent:#5ff5c9;--ink:#012924;--cpu:#5ff5c9;--gpu:#bca1ff;--ram:#6cdcff;--disk:#9ffbbc;--disk2:#b6abff;--ok:#6af6b0;--demo:#ffd78a;--danger:#ff9caa;--shadow:#0003}
-[data-theme="pixel"]{color-scheme:dark;--bg:#100c26;--header:#1d1641;--card:#21194b;--btn:#302660;--selected:#473788;--text:#fff9e7;--muted:#c8c3f6;--accent:#ffdb52;--ink:#211331;--cpu:#ffdb52;--gpu:#ff79ba;--ram:#52f7df;--disk:#88baff;--disk2:#c092ff;--ok:#81ff85;--demo:#ffd65f;--danger:#ff858f;--shadow:#0003}
+[data-theme="pixel"]{color-scheme:dark;--bg:#020704;--header:#06100a;--card:#08150e;--btn:#10281b;--selected:#17422a;--text:#d4ffda;--muted:#95c6a5;--accent:#52ff77;--ink:#001906;--cpu:#52ff77;--gpu:#48ffd1;--ram:#bcff62;--disk:#65ed90;--disk2:#73ffcf;--ok:#70ff7e;--demo:#ceff73;--danger:#ff9684;--shadow:#0004}
 :root{--border:color-mix(in srgb,var(--text) 10%,var(--card));--grid:color-mix(in srgb,var(--text) 14%,var(--card));--edge:color-mix(in srgb,var(--text) 15%,var(--card));--soft:color-mix(in srgb,var(--text) 79%,var(--card));--gap:18px;--pad:clamp(18px,1.9vw,28px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -261,11 +261,11 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
 [aria-pressed=true] .preview i{display:flex}
 #themes button[aria-pressed=true] .preview{outline:2px solid currentColor;outline-offset:1px}
 [data-motion=on] #themes button:hover .preview{transform:translateY(-2px)}
-:is(#motion,#snow,#oled){flex:none;appearance:none;width:40px;height:23px;background:var(--edge);border-radius:30px;cursor:pointer;margin:0;padding:3px}
-:is(#motion,#snow,#oled):before{content:"";display:block;width:17px;height:17px;background:var(--text);border-radius:50%;box-shadow:0 1px 3px #0003}
-:is(#motion,#snow,#oled):checked{background:var(--accent)}
-:is(#motion,#snow,#oled):checked:before{transform:translateX(17px);background:var(--ink)}
-:is(#motion,#snow,#oled):disabled{opacity:.55;cursor:default}
+input[role=switch]{flex:none;appearance:none;width:40px;height:23px;background:var(--edge);border-radius:30px;cursor:pointer;margin:0;padding:3px}
+input[role=switch]:before{content:"";display:block;width:17px;height:17px;background:var(--text);border-radius:50%;box-shadow:0 1px 3px #0003}
+input[role=switch]:checked{background:var(--accent)}
+input[role=switch]:checked:before{transform:translateX(17px);background:var(--ink)}
+input[role=switch]:disabled{opacity:.55;cursor:default}
 #prefMessage,#about{margin-top:5px;font-size:12px}
 #about{color:var(--muted)}
 /* Memory confirmation */
@@ -321,7 +321,7 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
  dialog[open]{animation:pop .21s ease-out}dialog[open]::backdrop{animation:illuminate .18s ease-out}
  #memoryResult,#toast{animation:illuminate .2s ease-out}
  #confirmClean:disabled i{animation:spin 1s linear infinite}
- button,.preview,:is(#motion,#snow,#oled),:is(#motion,#snow,#oled):before{transition:background-color .2s,color .2s,transform .2s,box-shadow .2s}
+ button,.preview,input[role=switch],input[role=switch]:before{transition:background-color .2s,color .2s,transform .2s,box-shadow .2s}
  button:active:enabled{transform:scale(.97)}
  .art{transition:transform .4s cubic-bezier(.19,.75,.22,1)}
  .component:hover .art{transform:translateY(-3px) scale(1.035)}
@@ -610,10 +610,13 @@ html.background .hardware *{animation-play-state:paused}
 html[data-theme=sunset][data-oled=off] body{background-image:linear-gradient(160deg,#ff80341a,transparent 45%,#ff599410);background-attachment:fixed}
 html[data-theme=aurora][data-oled=off] body{background-image:radial-gradient(ellipse at 12% 0,#17ffc51a,transparent 48%),radial-gradient(ellipse at 90% 25%,#8d4aff25,transparent 55%);background-attachment:fixed}
 
-/* Arcade palette and square pixels. Keep regular text for Cyrillic labels. */
+/* Terminal palette. Typography is independently selectable. */
+html[data-pixel-font=on] body{font-family:PulsePixel,Manrope,sans-serif;font-synthesis:none}
+html[data-pixel-font=on] :is(.brand,h1,h2,.temp,.load b,.temp small){letter-spacing:0}
+html[data-pixel-font=on] :is(.model,.identity h2){font-size:clamp(12px,1.15vw,16px)}
+html[data-pixel-font=on] .model{font-size:12px}
 html[data-theme=pixel][data-oled=off] body{
- background-image:linear-gradient(#bcb3ff0a 1px,transparent 1px),linear-gradient(90deg,#bcb3ff0a 1px,transparent 1px);
- background-size:24px 24px
+ background-image:repeating-linear-gradient(#40ff7609 0 1px,transparent 1px 4px)
 }
 html[data-theme=pixel] :is(article,dialog,button,.badge,.meter,.tuneTemp,.tuneField output,.square,.select,select,.toggle,#status,#status:before){
  border-radius:0
@@ -623,17 +626,19 @@ html[data-theme=pixel] :is(article,dialog){
  box-shadow:4px 4px 0 #070519
 }
 html[data-theme=pixel] :is(.component,.tuneCard){background:var(--card)}
-html[data-theme=pixel] :is(.component,.tuneCard):before{background:linear-gradient(135deg,transparent 55%,var(--color) 55% 75%,transparent 75%) 0 0/12px 12px;opacity:.25}
-html[data-theme=pixel] .temp:not(:has(.absent)),html[data-theme=pixel] .load b{
- font-family:PulsePixel,Manrope,sans-serif;font-weight:400;letter-spacing:0
-}
-html[data-theme=pixel] .temp small{font-family:Manrope,sans-serif}
+html[data-theme=pixel] :is(.component,.tuneCard):before{background:repeating-linear-gradient(var(--color) 0 1px,transparent 1px 4px);opacity:.16}
+html[data-theme=pixel] :is(.brand,.temp,h1){color:var(--accent);text-shadow:0 0 12px #42ff7133}
+html[data-theme=pixel] h1:after{content:"";display:inline-block;width:.52em;height:.14em;margin-left:.2em;background:currentColor}
 html[data-theme=pixel] .meter{mask:repeating-linear-gradient(90deg,black 0 calc(5% - 3px),transparent calc(5% - 3px) 5%)}
 html[data-theme=pixel] .meter span{background:var(--color)}
 html[data-theme=pixel] nav button.active{box-shadow:inset 0 -3px var(--accent)}
 html[data-theme=pixel] .brand svg{display:none}
-html[data-theme=pixel] .brand:before{
- content:"";width:33px;height:27px;background:var(--gpu);filter:drop-shadow(0 3px #0005);
- clip-path:polygon(0 11%,9% 11%,9% 0,36% 0,36% 11%,45% 11%,45% 22%,55% 22%,55% 11%,64% 11%,64% 0,91% 0,91% 11%,100% 11%,100% 44%,91% 44%,91% 55%,82% 55%,82% 66%,73% 66%,73% 77%,64% 77%,64% 89%,55% 89%,55% 100%,45% 100%,45% 89%,36% 89%,36% 77%,27% 77%,27% 66%,18% 66%,18% 55%,9% 55%,9% 44%,0 44%)
-}
+html[data-theme=pixel] .brand:before{content:">_";font:26px PulsePixel,monospace}
+.gpuOptions{border-top:1px solid var(--border);padding:12px 0 16px}
+#gpuModels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#gpuModels button{flex-direction:column;min-width:0;background:var(--bg);color:var(--muted);border:1px solid var(--edge);padding:3px 4px 9px;font-size:12px;gap:3px}
+html:not([data-theme=pixel]) #gpuModels button{border-radius:11px}
+#gpuModels img{width:100%;height:68px;object-fit:contain}
+#gpuModels button:hover{background:var(--btn)}
+#gpuModels [aria-pressed=true]{color:var(--accent);border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
 .preview[data-theme=pixel],.preview[data-theme=pixel] span{border-radius:0}

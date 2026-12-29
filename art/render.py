@@ -52,7 +52,7 @@ def save(name):
  sc.render.filepath=os.path.join(out,name+'.webp');b.ops.render.render(write_still=True)
 import sys
 rotors='--rotors' in sys.argv
-if not rotors:
+if not rotors and '--gpu-only' not in sys.argv:
  setup((5,-8,7.0),5,(1,.135,.009))
  for i in range(18):
   for j in range(2):
@@ -67,46 +67,74 @@ if not rotors:
  label('CPU',0,0,.319,.62,iron)
  for i in range(3): box(-.84,-.74-.09*i,.321,.45-.1*i,.028,.009,steel,.002)
  save('cpu')
-setup((5,-9,7.4),6.2,(.42,.09,1))
-box(0,0,-.32,5.1,2.19,.1,iron,.04)
-box(-.45,-1.17,-.27,2.7,.3,.061,blk)
-for i in range(38):box(-1.72+i*.069,-1.245,-.231,.049,.166,.024,gold,.002)
-for i in range(64):box(-2.39+i*.076,0,-.084,.034,2,.34,steel,.006)
-box(-2.59,0,-.06,.08,2.34,.83,alu,.025)
-for i in range(3): box(-2.64,-.71+i*.65,-.08,.08,.51,.22,blk)
-box(0,0,.105,5.09,2.13,.098,led,.043)
-box(0,0,.245,5.21,2.23,.27,iron,.118)
-blades=[]
-for x in [-1.25,1.25]:
- for r,m,h in [(1.072,steel,.397),(1.045,blk,.42),(.947,trim,.424),(.926,blk,.433)]:
-  disk(x,0,h,r,.03,m)
- for i in range(11):
-  a=i*2*pi/11
-  verts=[]
-  for j in range(2):
-   for k in range(8):
-    f=k/7;rad=.24+f*.671;aa=a+.57*f*f+j*(.45-.18*f)
-    verts.append((x+rad*cos(aa),rad*sin(aa),.467+.08*j+.015*sin(pi*f)))
-  mesh=b.data.meshes.new('blade');mesh.from_pydata(verts,[],[(k,k+1,k+9,k+8) for k in range(7)])
-  o=b.data.objects.new('fan',mesh);b.context.collection.objects.link(o);o.modifiers.new('depth','SOLIDIFY').thickness=.041
-  finish(o,steel,.012)
-  blades.append((o,x))
- disk(x,0,.536,.306,.122,blk);disk(x,0,.602,.255,.024,steel);disk(x,0,.625,.222,.021,iron)
- for i in [-1,0,1]:box(x+i*.078,0,.64,.041,.19,.014,led,.006,-.4)
- for i in [-1,1]:
-  for j in [-1,1]:disk(x+i*1.117,j*.928,.39,.052,.025,alu)
-for i in [-1,1]:
- box(0,i*.727,.398,.128,.556,.045,trim,.018,.22*i)
- for j in range(6):box(i*(2.27-.06*j),-1.11,.26,.033,.062,.161,steel)
-if rotors:
+def graphics(model):
+ triple=model=='trio'
+ halo=model=='halo'
+ width=7.15 if triple else 5.18
+ edge=width/2
+ setup((4,-9,9) if triple else (5,-9,8.5),7.85 if triple else 6.15,(.56,.69,.97))
+ sc=b.context.scene
+ sc.view_settings.view_transform='AgX'
+ black=mat((.005,.006,.009),.65,.36)
+ rim=mat((.09,.106,.13),.8,.22)
+ carbon=mat((.015,.018,.024),.52,.38)
+ light=mat((.07,1,.24) if triple else (.74,.86,1),.2,.25,2.1)
+ box(0,0,-.32,width,2.19,.1,black,.04)
+ box(-edge+2.14,-1.17,-.27,2.7,.3,.061,blk)
+ for i in range(38):box(-edge+.87+i*.069,-1.245,-.231,.049,.166,.024,gold,.002)
+ for i in range(int(width/.076)-3):box(-edge+.14+i*.076,0,-.084,.034,2,.34,steel,.006)
+ box(-edge-.04,0,-.06,.08,2.34,.83,steel,.025)
+ for i in range(3):box(-edge-.09,-.71+i*.65,-.08,.08,.51,.22,blk)
+ box(0,0,.105,width,2.1,.09,rim,.03)
+ box(0,0,.245,width,2.28,.27,black,.095 if triple else .13)
+ box(.52,-1.14,.214,2.4,.035,.038,light,.012)
+ blades=[]
+ for x in ([-2.31,0,2.31] if triple else [-1.25,1.25]):
+  for r,m,h in [(1.086,rim,.395),(1.05,carbon,.415),(.975,black,.428),(.929,blk,.433)]:
+   disk(x,0,h,r,.03,m)
+  if halo:
+   for j in range(48):
+    a=j*2*pi/48
+    rgb=tuple(.004+.87*(.5+.5*cos(a+k+x))**3 for k in (0,-2.094,2.094))
+    box(x+.991*cos(a),.991*sin(a),.454,.132,.075,.025,mat(rgb,.12,.24,2.2),.006,a+pi/2)
+  for i in range(11):
+   a=i*2*pi/11
+   verts=[]
+   for j in range(2):
+    for k in range(8):
+     f=k/7;rad=.24+f*.671;aa=a+.57*f*f+j*(.45-.18*f)
+     verts.append((x+rad*cos(aa),rad*sin(aa),.467+.08*j+.015*sin(pi*f)))
+   mesh=b.data.meshes.new('blade');mesh.from_pydata(verts,[],[(k,k+1,k+9,k+8) for k in range(7)])
+   o=b.data.objects.new('fan',mesh);b.context.collection.objects.link(o);o.modifiers.new('depth','SOLIDIFY').thickness=.041
+   finish(o,rim,.012)
+   blades.append((o,x))
+  disk(x,0,.536,.306,.122,blk);disk(x,0,.602,.255,.024,steel);disk(x,0,.625,.222,.021,iron)
+  label("P",x,0,.64,.335,light)
+  for i in (-1,1):
+   for j in (-1,1):disk(x+i*1.065,j*.961,.39,.042,.025,steel)
+ for sign in (-1,1):
+  if triple:
+   for j in (-1,1):
+    for k in range(3):
+     box(sign*(1.15+.134*(k-1)),j*.835,.415,.066,.519,.058,light if k==1 else rim,.021,.34*j)
+  elif halo:
+   for j in (-1,1):
+    box(.166*sign,j*.727,.424,.095,.786,.08,steel,.026,sign*j*.37)
+  else:
+   box(0,sign*.77,.411,.22,.69,.05,carbon,.032,-.36)
+   for i in range(5):box(sign*(2.37-i*.083),-1.14,.26,.033,.062,.157,alu,.008)
+   for i in range(4):box(sign*(.26-.16*i),sign*.886,.447,.072,.46,.046,steel,.012,-.48)
+ if not rotors:
+  save(model)
+  return
  # One blade pitch forms a seamless loop. Hubs stay fixed to the shroud.
  from mathutils import Matrix
  sc=b.context.scene
  sc.render.resolution_percentage=50
- sc.cycles.samples=24
+ sc.cycles.samples=12
  sc.render.image_settings.file_format='PNG'
  sc.render.image_settings.color_mode='RGBA'
- folder=os.path.join(out,'../artifacts/rotors')
+ folder=os.path.join(out,'../artifacts/rotors',model)
  os.makedirs(folder,exist_ok=True)
  for i in range(12):
   for o,x in blades:
@@ -114,8 +142,10 @@ if rotors:
    o.matrix_world=center @ Matrix.Rotation(i*2*pi/(11*12),4,'Z') @ center.inverted()
   sc.render.filepath=os.path.join(folder,str(i)+'.png')
   b.ops.render.render(write_still=True)
- sys.exit(0)
-save('gpu')
+
+for model in ('gpu','trio','halo'):
+ graphics(model)
+if rotors or '--gpu-only' in sys.argv:sys.exit(0)
 # Black anodised DIMMs. The UI animates just the two diffusers.
 setup((-5,-9,10),7.05,(.48,.65,1))
 b.context.scene.view_settings.view_transform='AgX'

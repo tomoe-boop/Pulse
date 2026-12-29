@@ -36,7 +36,7 @@ internal static class WindowCaption
             "amber" => (0x251f16, 0xfff9ea),
             "sunset" => (0x301c25, 0xfff6ea),
             "aurora" => (0x0a222c, 0xf0fffb),
-            "pixel" => (0x1d1641, 0xfff9e7),
+            "pixel" => (0x06100a, 0xd4ffda),
             "plum" => (0x211928, 0xfbf4ff),
             _ => (0x15161b, 0xf6f6fa)
         };

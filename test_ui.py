@@ -204,6 +204,17 @@ with sync_playwright() as pw:
     p.click('#pause');p.click('#pause');p.click('#settings');p.select_option('#rate','5000')
     assert not p.is_visible('#uninstall')
     assert p.evaluate('messages.slice(-3,-1)')==['pause','resume']
+    assert not p.is_checked('#pixelFont')
+    p.click('[data-choice="pixel"]')
+    assert p.is_checked('#pixelFont')
+    p.click('#pixelFont')
+    assert p.get_attribute('html','data-pixel-font')=='off'
+    p.click('[data-choice="graphite"]')
+    p.click('#pixelFont')
+    for model in ['trio','gpu','halo']:
+        p.click(f'[data-model="{model}"]')
+        assert p.locator('#gpuModels [aria-pressed=true]').count()==1
+        assert p.evaluate("id=>Array.from(document.querySelectorAll('.gpuArt .still')).every(el=>el.getAttribute('href')===document.querySelector('[data-model='+id+'] img').src)",model)
     assert not p.is_checked('#oled')
     p.click('#oled')
     for theme in ['light','ocean','graphite','ice','pine','rose','amber','sunset','aurora','pixel','plum']:
@@ -229,7 +240,7 @@ with sync_playwright() as pw:
     assert not p.locator('#snowfall span').count() and p.is_disabled('#snow')
     assert p.get_attribute('html','data-motion')=='off'
     prefs=p.evaluate('JSON.parse(messages.at(-1).slice(6))')
-    assert prefs=={'theme':'plum','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
+    assert prefs=={'theme':'plum','pixelFont':True,'gpuModel':'halo','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
     p.evaluate("postSample({type:'preferences-error',message:'Ошибка сохранения'})")
     assert p.inner_text('#prefMessage')=='Ошибка сохранения'
     p.keyboard.press('Escape')
@@ -280,9 +291,10 @@ with sync_playwright() as pw:
     assert p.inner_text('#notice')=='Ошибка чтения'
     p.goto('about:blank')
     restored=native.replace('<body>', '<body data-installed>').replace('/*PREFS*/',
-        'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true,snow:true,oled:true};')
+        'window.pulseSettings={theme:"ocean",pixelFont:true,gpuModel:"trio",rate:2000,unit:"F",motion:true,snow:true,oled:true};')
     restored=restored.replace('window.tuningValues=null','window.tuningValues='+json.dumps(expected))
     p.set_content(restored)
+    assert p.is_checked('#pixelFont') and p.get_attribute('[data-model="trio"]','aria-pressed')=='true'
     assert p.is_checked('#oled') and p.get_attribute('html','data-theme')=='ocean'
     assert p.input_value('#rate')=='2000' and p.get_attribute('[data-unit="F"]','class')=='active'
     assert p.locator('#snowfall span').count()==36

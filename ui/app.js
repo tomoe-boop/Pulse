@@ -46,6 +46,10 @@ if(demo){
  try{saved=JSON.parse(localStorage.getItem('pulse.prefs'))}catch{}
 }
 let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
+let pixelFont=typeof saved?.pixelFont==='boolean'?saved.pixelFont:null;
+$('pixelFont').onchange=e=>{pixelFont=e.target.checked;applyAppearance();savePrefs()};
+const modelNames={gpu:'Стелс',trio:'Трио',halo:'Ореол'};
+let gpuModel=Object.hasOwn(modelNames,saved?.gpuModel)?saved.gpuModel:'gpu';
 let oled=saved?.oled===true;
 $('oled').onchange=e=>{oled=e.target.checked;applyAppearance();savePrefs()};
 let snow=saved?.snow===true,background=false;
@@ -87,6 +91,8 @@ $('themes').innerHTML=Object.entries(themes).map(([k,name])=>
 function applyAppearance(){
  renderSnow();
  root.dataset.theme=theme;
+ $('pixelFont').checked=pixelFont??(theme==='pixel');
+ root.dataset.pixelFont=$('pixelFont').checked?'on':'off';
  root.dataset.oled=oled?'on':'off';
  $('oled').checked=oled;
  root.dataset.motion=motion&&!reduced.matches?'on':'off';
@@ -96,7 +102,7 @@ function applyAppearance(){
  all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
 }
 function savePrefs(){
- const json=JSON.stringify({theme,motion,rate,unit,snow,oled});
+ const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel});
  if(host)send('prefs:'+json);
  if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
 }
@@ -117,8 +123,23 @@ const pct=n=>Math.min(100,Math.max(0,n||0));
 function status(text,color){$('status').textContent=text;$('status').style.setProperty('--lamp',color)}
 Object.entries(groups).forEach(([k,label])=>$('group').add(new Option(label,k)));
 // Use a single 660x480 coordinate system for the source images and motion layers.
-let rotors='@@rotors.webp@@';
+const models={gpu:art.gpu,trio:'@@trio.webp@@',halo:'@@halo.webp@@'};
+const sheets={gpu:'@@rotors.webp@@',trio:'@@trioFans.webp@@',halo:'@@haloFans.webp@@'};
+$('gpuModels').innerHTML=Object.entries(modelNames).map(([id,name])=>
+ `<button data-model="${id}" aria-pressed="${gpuModel===id}"><img alt="" src="${models[id]}">${name}</button>`
+).join('');
+function showModel(){
+ art.gpu=models[gpuModel];
+ for(const image of all('.gpuArt .still'))image.setAttribute('href',art.gpu);
+ for(const image of all('.rotorSheet')){
+  if(sheets[gpuModel])image.setAttribute('href',sheets[gpuModel]);
+  else image.removeAttribute('href');
+ }
+ for(const button of all('#gpuModels button'))button.setAttribute('aria-pressed',String(button.dataset.model===gpuModel));
+}
+showModel();
 function hardwareArt(k,cls){
+ const rotors=sheets[gpuModel];
  const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>`:
  k==='ram'?[`M8 227L456 54`,`M135 295L583 121`].map((path,i)=>{
   const id='led-'+cls+i;
@@ -412,6 +433,7 @@ $('allDisks').onclick=()=>navigate('system');
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
+ if(d.model&&Object.hasOwn(models,d.model)){gpuModel=d.model;showModel();savePrefs()}
  if(d.choice){theme=d.choice;applyAppearance();savePrefs()}
  if(d.page)navigate(d.page);
  if(d.detail)navigate('sensors',d.detail);
@@ -428,15 +450,15 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.12.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.13.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
   if(payload.type==='fans'){
-   rotors=payload.rotors;
-   for(const image of all('.rotorSheet'))image.setAttribute('href',rotors);
+   const model=payload.model??'gpu';
+   if(model===gpuModel){sheets[model]=payload.rotors;showModel()}
   }
   else if(payload.type==='posters')stress.setPosters(payload);
   else if(payload.type==='background'){background=payload.hidden;renderSnow();root.classList.toggle('background',background);

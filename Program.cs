@@ -76,7 +76,8 @@ sealed class Dashboard : CaptionForm
         {
             "oled" => "#000000",
             "light" => "#f2f4f8", "ocean" => "#091624", "plum" => "#191320",
-            "ice" => "#111b31", "pine" => "#0c1916", "rose" => "#23141d", "amber" => "#1c1711", _ => "#0f1014"
+            "ice" => "#111b31", "pine" => "#0c1916", "rose" => "#23141d", "amber" => "#1c1711",
+            "sunset" => "#20131c", "aurora" => "#08181f", "pixel" => "#020704", _ => "#0f1014"
         });
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
@@ -135,9 +136,9 @@ sealed class Dashboard : CaptionForm
         var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"))
             .Replace("/*TUNING_SCRIPT*/", Read("tuning.js"))
             .Replace("/*GPU_ENGINE*/", Read("gpu-engine.js")).Replace("/*STRESS_SCRIPT*/", Read("stress.js"));
-        foreach (var name in new[] { "cpu", "gpu", "ram" })
+        foreach (var name in new[] { "cpu", "gpu", "ram", "trio", "halo" })
             page = page.Replace("@@" + name + ".webp@@", Webp(name));
-        foreach (var name in new[] { "rotors", "fur", "compute", "scene" })
+        foreach (var name in new[] { "rotors", "trioFans", "haloFans", "fur", "compute", "scene" })
             page = page.Replace("@@" + name + ".webp@@", "");
         foreach (var font in new[] { "manrope.ttf", "pixel.ttf" })
             page = page.Replace("@@" + font + "@@", "data:font/ttf;base64," + Convert.ToBase64String(Resource(font)));
@@ -146,13 +147,16 @@ sealed class Dashboard : CaptionForm
             .Replace("/*TUNING_VALUES*/", "null");
         return installed ? page.Replace("<body>", "<body data-installed>") : page;
     }
-    async Task SendArtworkAsync(bool posters)
+    async Task SendArtworkAsync(bool posters, string model = "gpu")
     {
         try
         {
             string json = await Task.Run(() => posters
                 ? JsonSerializer.Serialize(new { type = "posters", fur = Webp("fur"), compute = Webp("compute"), scene = Webp("scene") })
-                : JsonSerializer.Serialize(new { type = "fans", rotors = Webp("rotors") }), stop.Token);
+                : JsonSerializer.Serialize(new { type = "fans", model, rotors = Webp(model switch
+                {
+                    "trio" => "trioFans", "halo" => "haloFans", _ => "rotors"
+                }) }), stop.Token);
             if (!exiting) browser?.CoreWebView2?.PostWebMessageAsJson(json);
         }
         catch (Exception ex) { Debug.WriteLine(ex); } // The static artwork remains available.
@@ -204,7 +208,7 @@ sealed class Dashboard : CaptionForm
                         if (reader != null) break;
                         Text = "Pulse — Мониторинг компьютера";
                         reader = Task.Run(() => monitor.Run(stop.Token));
-                        _ = SendArtworkAsync(false);
+                        _ = SendArtworkAsync(false,preferences.GpuModel);
                         break;
                     case "stress-posters": _ = SendArtworkAsync(true); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
@@ -273,6 +277,7 @@ sealed class Dashboard : CaptionForm
         if (next.WindowTheme != preferences.WindowTheme && IsHandleCreated)
             ApplyCaption(next.WindowTheme);
         if (!stressPage && next.Rate != preferences.Rate) monitor.SetRate(next.Rate);
+        if (next.GpuModel != preferences.GpuModel) _ = SendArtworkAsync(false,next.GpuModel);
         preferences = next;
         if (next.Save()) return;
         const string message = "Не удалось сохранить настройки. Они будут действовать до закрытия Pulse.";
