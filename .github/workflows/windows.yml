@@ -154,7 +154,7 @@ jobs:
           fetch "$SETUP" setup
           fetch "$APP" portable
           # One-time check of the reported 1.8.1 release, before it expires.
-          if [[ "$BEFORE" == d7a96fc736f5ddca190942b5bc8a8eb83f15dabf ]]; then
+          if [[ "$BEFORE" == d6282d70165fcd63a0328ea164bd4936866ab406 ]]; then
             fetch 18144121470 previous
             echo "2159b859c5f4a2b83c08844862c3ff576a7935d3dd0618b649aced525082b066  packages/previous.zip" | sha256sum --check
           fi
@@ -162,7 +162,8 @@ jobs:
       - name: Scan packages offline with ClamAV
         run: |
           docker pull clamav/clamav:stable
-          docker run --rm --network none -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --max-filesize=200M --max-scansize=700M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
+          docker run --rm -v pulse-db:/var/lib/clamav --entrypoint freshclam clamav/clamav:stable || echo "::warning::Using bundled ClamAV signatures after update failure"
+          docker run --rm --network none -v pulse-db:/var/lib/clamav:ro -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --max-filesize=200M --max-scansize=700M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
