@@ -16,6 +16,7 @@
     <EmbeddedResource Include="../ui/tuning.json" LogicalName="Pulse.ui.tuning.json" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Compile Include="../TuningTray.cs" />
     <Compile Include="../CpuTuning.cs" />
     <Compile Include="../NvidiaTuning.cs" />
     <Compile Include="../FanTuning.cs" />

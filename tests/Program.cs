@@ -187,5 +187,25 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         Press("Сбросить по умолчанию");
         Check(fan.Value == 0 && pwm==49, "Reset returns auto");
         Console.WriteLine("Basic tuning tab OK");
+        using var tray = new TuningTray(form,()=>false);
+        form.FormClosing += (_, e) => e.Cancel = tray.HideOnClose(e.CloseReason);
+        tray.Update(tuning.Apply("""{"gpuFan":75}"""));
+        Check(!tray.HideOnClose(CloseReason.WindowsShutDown),"Allow shutdown");
+        form.Close();
+        Application.DoEvents();
+        Check(!form.Visible && tray.Visible && pwm==75 && tuning.HasFans,"Keep changes while hidden");
+        tray.Restore();
+        Check(form.Visible && pwm==75,"Restore same tuning session");
+        form.Close();
+        safe = false;
+        tray.Update(tuning.ProtectFans()!);
+        Check(form.Visible && !tray.Visible && pwm==49,"Surface fan safety reset");
+        safe = true;
+        tray.Update(tuning.Apply("""{"gpuFan":80}"""));
+        form.Close();
+        form.FormClosed += (_,_)=>tuning.Reset();
+        tray.Exit();
+        Check(form.IsDisposed && pwm==49,"Explicit exit restores controls");
+        Console.WriteLine("Tray hide, restore, safety and exit OK");
 }
 #endif

@@ -120,7 +120,7 @@ sealed partial class BasicView
             reset.Enabled = state.Active;
             load.Enabled = state.saved?.Count > 0 && !state.Active;
             verify.Enabled = state.Active || load.Enabled;
-            note.Text = state.machine + "\n" + state.profile +
+            note.Text = (state.Active ? "Крестик свернёт Pulse в трей. Полный выход — через меню значка.\n" : "") + state.machine + "\n" + state.profile +
                 "\nСброс возвращает настройки начала сеанса. Для изменений в BIOS / UEFI нужна перезагрузка ПК.";
             result.Text = state.message;
             foreach (var f in TuningProfile.Fields)

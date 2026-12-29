@@ -42,6 +42,7 @@ sealed class Dashboard : Form
     Task? reader;
     bool exiting, closingComplete;
     TuningState? tuningState;
+    readonly TuningTray tray;
     readonly SemaphoreSlim wake = new(0,1);
     readonly Mutex tuningMutex = new(false, @"Local\Pulse.Tuning");
     bool ownsTuning, pending;
@@ -76,6 +77,8 @@ sealed class Dashboard : Form
         ClientSize = new Size(Math.Min(area.Width - 40, (int)(1280 * DeviceDpi / 96.0)), Math.Min(area.Height - 80, (int)(850 * DeviceDpi / 96.0)));
         MinimumSize = new Size(500, 460);
 
+        tray = new TuningTray(this, () => pending);
+        FormClosed += (_, _) => tray.Dispose();
         Shown += Initialize;
         FormClosing += ClosingDashboard;
     }
@@ -245,7 +248,7 @@ sealed class Dashboard : Form
             };
             start.ArgumentList.Add("/FROMPULSE");
             using var remover = Process.Start(start);
-            if (remover != null) Close();
+            if (remover != null) tray.Exit();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось запустить удаление Pulse"); }
     }
@@ -284,7 +287,7 @@ sealed class Dashboard : Form
             };
             if (Environment.GetCommandLineArgs().Contains("--basic")) launch.ArgumentList.Add("--basic");
             using var child = Process.Start(launch);
-            if (child != null) Close();
+            if (child != null) tray.Exit();
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
@@ -318,6 +321,7 @@ sealed class Dashboard : Form
         state = state with { canElevate = !isAdmin };
         tuningState = state;
         pending = false;
+        tray.Update(state);
         if (!state.Active && ownsTuning)
         {
             tuningMutex.ReleaseMutex();
@@ -429,8 +433,17 @@ sealed class Dashboard : Form
     async void ClosingDashboard(object? sender, FormClosingEventArgs e)
     {
         if (closingComplete) return;
+        // Never veto Windows sign-out just to keep the tray session alive.
+        if (e.CloseReason == CloseReason.WindowsShutDown)
+        {
+            exiting = true;
+            stop.Cancel();
+            reader?.Wait(TimeSpan.FromSeconds(3));
+            return;
+        }
         e.Cancel = true;
         if (exiting) return;
+        if (tray.HideOnClose(e.CloseReason)) return;
         exiting = true;
         stop.Cancel();
         Hide();
