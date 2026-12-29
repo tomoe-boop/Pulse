@@ -72,8 +72,9 @@ sealed class Dashboard : CaptionForm
         monitor.SetRate(preferences.Rate);
         VisibleChanged += (_,_) => BackgroundChanged();
         Resize += (_,_) => BackgroundChanged();
-        BackColor = ColorTranslator.FromHtml(preferences.Theme switch
+        BackColor = ColorTranslator.FromHtml(preferences.WindowTheme switch
         {
+            "oled" => "#000000",
             "light" => "#f2f4f8", "ocean" => "#091624", "plum" => "#191320",
             "ice" => "#111b31", "pine" => "#0c1916", "rose" => "#23141d", "amber" => "#1c1711", _ => "#0f1014"
         });
@@ -84,10 +85,10 @@ sealed class Dashboard : CaptionForm
 
         tray = new TuningTray(this, () => pending);
         FormClosed += (_, _) => tray.Dispose();
-        HandleCreated += (_, _) => ApplyCaption(preferences.Theme);
+        HandleCreated += (_, _) => ApplyCaption(preferences.WindowTheme);
         SystemColorsChanged += (_, _) =>
         {
-            if (IsHandleCreated) ApplyCaption(preferences.Theme);
+            if (IsHandleCreated) ApplyCaption(preferences.WindowTheme);
         };
         Shown += Initialize;
         FormClosing += ClosingDashboard;
@@ -226,7 +227,7 @@ sealed class Dashboard : CaptionForm
         monitor.Pause(false);
         Text = "Pulse — Базовый режим";
         basic = new BasicView(OpenPawnIo, Restart, Installed ? Uninstall : null,
-            () => CleanMemoryAsync(true,true), preferences.Theme, theme => ChangePreferences(preferences with { Theme = theme }), preferences.Unit);
+            () => CleanMemoryAsync(true,true), preferences.WindowTheme, theme => ChangePreferences(theme == "oled" ? preferences with { Oled = true } : preferences with { Theme = theme, Oled = false }), preferences.Unit);
         basic.RequestTuning = RequestTuning;
         if (tuningState != null) basic.SetTuning(tuningState);
         Controls.Add(basic);
@@ -235,8 +236,8 @@ sealed class Dashboard : CaptionForm
     }
     void ChangePreferences(Preferences next)
     {
-        if (next.Theme != preferences.Theme && IsHandleCreated)
-            ApplyCaption(next.Theme);
+        if (next.WindowTheme != preferences.WindowTheme && IsHandleCreated)
+            ApplyCaption(next.WindowTheme);
         if (next.Rate != preferences.Rate) monitor.SetRate(next.Rate);
         preferences = next;
         if (next.Save()) return;

@@ -172,10 +172,17 @@ with sync_playwright() as pw:
     p.click('#pause');p.click('#pause');p.click('#settings');p.select_option('#rate','5000')
     assert not p.is_visible('#uninstall')
     assert p.evaluate('messages.slice(-3,-1)')==['pause','resume']
+    assert not p.is_checked('#oled')
+    p.click('#oled')
     for theme in ['light','ocean','graphite','ice','pine','rose','amber','plum']:
         p.click(f'[data-choice="{theme}"]')
         assert p.get_attribute('html','data-theme')==theme
         assert p.locator('[data-choice][aria-pressed=true]').count()==1
+    p.wait_for_timeout(350)
+    assert p.evaluate("['body','header','#cpu','#prefs'].every(s=>getComputedStyle(document.querySelector(s)).backgroundColor==='rgb(0, 0, 0)')")
+    p.click('#oled')
+    assert p.get_attribute('html','data-oled')=='off' and p.get_attribute('html','data-theme')=='plum'
+    p.click('#oled')
     assert not p.is_checked('#snow')
     p.click('#snow')
     assert p.locator('#snowfall span').count()==36
@@ -190,7 +197,7 @@ with sync_playwright() as pw:
     assert not p.locator('#snowfall span').count() and p.is_disabled('#snow')
     assert p.get_attribute('html','data-motion')=='off'
     prefs=p.evaluate('JSON.parse(messages.at(-1).slice(6))')
-    assert prefs=={'theme':'plum','motion':False,'snow':True,'rate':5000,'unit':'C'}
+    assert prefs=={'theme':'plum','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
     p.evaluate("postSample({type:'preferences-error',message:'Ошибка сохранения'})")
     assert p.inner_text('#prefMessage')=='Ошибка сохранения'
     p.keyboard.press('Escape')
@@ -241,10 +248,10 @@ with sync_playwright() as pw:
     assert p.inner_text('#notice')=='Ошибка чтения'
     p.goto('about:blank')
     restored=native.replace('<body>', '<body data-installed>').replace('/*PREFS*/',
-        'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true,snow:true};')
+        'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true,snow:true,oled:true};')
     restored=restored.replace('window.tuningValues=null','window.tuningValues='+json.dumps(expected))
     p.set_content(restored)
-    assert p.get_attribute('html','data-theme')=='ocean'
+    assert p.is_checked('#oled') and p.get_attribute('html','data-theme')=='ocean'
     assert p.input_value('#rate')=='2000' and p.get_attribute('[data-unit="F"]','class')=='active'
     assert p.locator('#snowfall span').count()==36
     p.emulate_media(reduced_motion='reduce')

@@ -45,6 +45,8 @@ if(demo){
  try{saved=JSON.parse(localStorage.getItem('pulse.prefs'))}catch{}
 }
 let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
+let oled=saved?.oled===true;
+$('oled').onchange=e=>{oled=e.target.checked;applyAppearance();savePrefs()};
 let snow=saved?.snow===true,background=false;
 const sky=document.createElement('div');
 sky.id='snowfall';
@@ -84,6 +86,8 @@ $('themes').innerHTML=Object.entries(themes).map(([k,name])=>
 function applyAppearance(){
  renderSnow();
  root.dataset.theme=theme;
+ root.dataset.oled=oled?'on':'off';
+ $('oled').checked=oled;
  root.dataset.motion=motion&&!reduced.matches?'on':'off';
  $('motion').checked=motion&&!reduced.matches;
  $('motion').disabled=reduced.matches;
@@ -91,7 +95,7 @@ function applyAppearance(){
  all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
 }
 function savePrefs(){
- const json=JSON.stringify({theme,motion,rate,unit,snow});
+ const json=JSON.stringify({theme,motion,rate,unit,snow,oled});
  if(host)send('prefs:'+json);
  if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
 }
@@ -399,7 +403,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.8.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.8.1 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();

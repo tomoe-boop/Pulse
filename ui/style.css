@@ -257,11 +257,11 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
 [aria-pressed=true] .preview i{display:flex}
 #themes button[aria-pressed=true] .preview{outline:2px solid currentColor;outline-offset:1px}
 [data-motion=on] #themes button:hover .preview{transform:translateY(-2px)}
-:is(#motion,#snow){flex:none;appearance:none;width:40px;height:23px;background:var(--edge);border-radius:30px;cursor:pointer;margin:0;padding:3px}
-:is(#motion,#snow):before{content:"";display:block;width:17px;height:17px;background:var(--text);border-radius:50%;box-shadow:0 1px 3px #0003}
-:is(#motion,#snow):checked{background:var(--accent)}
-:is(#motion,#snow):checked:before{transform:translateX(17px);background:var(--ink)}
-:is(#motion,#snow):disabled{opacity:.55;cursor:default}
+:is(#motion,#snow,#oled){flex:none;appearance:none;width:40px;height:23px;background:var(--edge);border-radius:30px;cursor:pointer;margin:0;padding:3px}
+:is(#motion,#snow,#oled):before{content:"";display:block;width:17px;height:17px;background:var(--text);border-radius:50%;box-shadow:0 1px 3px #0003}
+:is(#motion,#snow,#oled):checked{background:var(--accent)}
+:is(#motion,#snow,#oled):checked:before{transform:translateX(17px);background:var(--ink)}
+:is(#motion,#snow,#oled):disabled{opacity:.55;cursor:default}
 #prefMessage,#about{margin-top:5px;font-size:12px}
 #about{color:var(--muted)}
 /* Memory confirmation */
@@ -317,7 +317,7 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
  dialog[open]{animation:pop .21s ease-out}dialog[open]::backdrop{animation:illuminate .18s ease-out}
  #memoryResult,#toast{animation:illuminate .2s ease-out}
  #confirmClean:disabled i{animation:spin 1s linear infinite}
- button,.preview,:is(#motion,#snow),:is(#motion,#snow):before{transition:background-color .2s,color .2s,transform .2s,box-shadow .2s}
+ button,.preview,:is(#motion,#snow,#oled),:is(#motion,#snow,#oled):before{transition:background-color .2s,color .2s,transform .2s,box-shadow .2s}
  button:active:enabled{transform:scale(.97)}
  .art{transition:transform .4s cubic-bezier(.19,.75,.22,1)}
  .component:hover .art{transform:translateY(-3px) scale(1.035)}
@@ -462,3 +462,16 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
 [data-motion=on] .option input[role=switch]:before{transition:transform .28s cubic-bezier(.2,1.45,.4,1),background-color .2s}
 [data-motion=on] .preview i{animation:mark .27s cubic-bezier(.2,1.45,.4,1)}
 @keyframes mark{from{opacity:0;transform:scale(.45) rotate(-25deg)}}
+
+/* Keep theme accents and preview tiles independent of OLED surfaces. */
+html[data-oled=on]{
+ color-scheme:dark;--bg:#000;--header:#000;--card:#000;--btn:#101012;--selected:#212126;
+ --text:#eeeeef;--muted:#b2b4be;--border:#28282e;--edge:#34343b;--grid:#24242a;
+ --shadow:transparent;--ink:#101012;--ok:#50dca1;--demo:#ffc06d;--danger:#ff9a94
+}
+html[data-oled=on][data-theme=light]{
+ --accent:#ff9768;--cpu:#ff9768;--gpu:#be9bff;--ram:#54dfcd;--disk:#978dff;--disk2:#68b4ff
+}
+[data-oled=on] :is(.component,.tuneCard){background:#000}
+[data-oled=on] :is(.component,.tuneCard):before{display:none}
+[data-oled=on] dialog{border-color:var(--edge)}

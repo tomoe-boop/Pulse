@@ -27,6 +27,7 @@ internal static class WindowCaption
     // Match --header and --text in ui/style.css. DWM takes COLORREF, not RGB.
     internal static (int background, int text) Colors(string theme) => theme switch
         {
+            "oled" => (0, 0xeeeeef),
             "light" => (0xffffff, 0x191d2c),
             "ocean" => (0x0b1c2e, 0xf0f8ff),
             "ice" => (0x17243d, 0xf1faff),
