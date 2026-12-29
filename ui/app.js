@@ -346,14 +346,14 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.4.1 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.5.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
   if(payload.type==='memory-clean')cleanResult(payload);
-  else if(payload.type==='tuning-result')tuning.finish(payload.success===true);
+  else if(payload.type==='tuning-state')tuning.receive(payload);
   else if(payload.type==='preferences-error')$('prefMessage').textContent=payload.message;
   else accept(payload);
  });

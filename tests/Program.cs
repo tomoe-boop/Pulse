@@ -107,39 +107,49 @@ Check(fields.Count(f => f.Group == "gpu") == 5 && fields.Count(f => f.Group == "
     fields.Count(f => f.Group == "ram") == 3, "Tuning controls per device");
 Check(fields.Single(f => f.Unit == "°C").Id == "gpuTempLimit", "Only the GPU has a temperature limit");
 Check(fields.Count(f => f.Unit == "В") == 3, "Voltage on every device");
-var initial = fields.ToDictionary(f => f.Id, f => f.Initial);
-string profile = JsonSerializer.Serialize(initial);
-Check(TuningProfile.Parse(profile)?.Count == 11, "Valid initial profile");
-foreach (var field in fields)
-{
-    bool ValidValue(int value) => TuningProfile.Parse(JsonSerializer.Serialize(
-        new Dictionary<string, int>(initial) { [field.Id] = value }))?[field.Id] == value;
-    Check(ValidValue(field.Min) && ValidValue(field.Max), $"Inclusive endpoints for {field.Id}");
-    Check(!ValidValue(field.Min - 1) && !ValidValue(field.Max + 1), $"Range for {field.Id}");
-    if (field.Step > 1) Check(!ValidValue(field.Min + 1), $"Discrete steps for {field.Id}");
-}
-Check(TuningProfile.Parse(profile.Replace("gpuFan", "cpuTempLimit")) == null, "Reject unknown controls");
-Check(TuningProfile.Parse(profile.Insert(1, "\"gpuFan\":20,")) == null, "Reject duplicate keys");
-Check(TuningProfile.Parse(profile.Insert(1, "\"another\":42,")) == null, "Reject extra controls");
-Check(TuningProfile.Parse(JsonSerializer.Serialize(initial.ToDictionary(p => p.Key, p => p.Value.ToString()))) == null,
-    "Reject numeric strings");
-initial.Remove("ramFan");
-Check(TuningProfile.Parse(JsonSerializer.Serialize(initial)) == null, "Reject a missing control");
-Check(TuningProfile.Parse(profile + new string(' ', TuningProfile.MaxLength)) == null, "Bound input length");
-Check(TuningProfile.Parse(null) == null && TuningProfile.Parse("{") == null, "Unreadable profile");
-Console.WriteLine("Tuning profile checks passed");
-
+// Programmable fakes only. Neither CI nor local tests should ever change physical settings.
+int core = 0, memory = 10, pwm = 49, writes = 0;
+bool deny = false, safe = true, failedRestore = false;
+var tuning = new HardwareTuning([
+    new("gpuCore","Ядро","МГц",-200,200,5,"test",()=>core,n=>{ writes++; core=n; },()=>core=0),
+    new("gpuMemory","Память","МГц",-500,500,1,"test",()=>memory,n=>{
+        memory=n; if (deny) throw new Exception("denied");
+        memory--;
+    },()=>{ if (failedRestore) throw new Exception("busy"); memory=10; }),
+    new("gpuFan","Кулеры GPU","%",49,100,1,"test",()=>pwm,n=>pwm=n,()=>pwm=49,true)
+],new(),_=>safe);
+Check(writes==0 && !tuning.Active && tuning.State().controls.Length==3,"Detection is read only");
+foreach (var json in new[]{"{}", "null","{", """{"gpuCore":20,"gpuCore":30}""","""{"gpuCore":20,"cpuVoltage":1200}""",
+    """{"gpuCore":-201}""","""{"gpuCore":3}""","""{"gpuCore":"25"}""",new string('x',1025)})
+    Check(!tuning.Apply(json).success && writes==0, "Reject invalid transaction");
+const string request = """{"gpuCore":-25}""";
+Check(tuning.State().Describe(request)!.Contains("-25 МГц"),"Show signed delta");
+Check(tuning.Apply(request).success && core==-25 && writes==1 && tuning.Active,"Commit only selected value");
+const string batch = """{"gpuCore":10,"gpuMemory":100}""";
+Check(!tuning.Apply(batch).success && core==-25 && memory==10,"Rollback after clamped value");
+deny = true;
+Check(!tuning.Apply(batch).success && core==-25 && memory==10,"Rollback after partial write");
+failedRestore = true;
+Check(!tuning.Apply(batch).success && !tuning.Reset().success && tuning.Active,"Report failed rollback");
+failedRestore = false;
+Check(tuning.Reset().success && core==0 && memory==10 && !tuning.Active,"Retry reset");
+core = -10;
+Check(!tuning.Apply(request).success && core==-10,"Respect external change");
+core = 0;
+Check(tuning.Apply("""{"gpuFan":75}""").success && pwm==75,"Set fan");
+safe = false;
+Check(tuning.ProtectFans() is {success:false} && pwm==49 && !tuning.HasFans,"Restore automatic fan control");
+Check(!tuning.Apply("""{"gpuFan":75}""").success && pwm==49,"No manual fan without thermal readings");
+safe = true;
+Console.WriteLine("Hardware tuning checks passed");
 #if WINDOWS
-// Exercise both navigation and the real registry path on the disposable hosted VM only.
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
     Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted")
 {
-    using var current = Microsoft.Win32.Registry.CurrentUser;
-    Check(current.OpenSubKey(Preferences.Key) == null, "Tuning test needs a fresh Windows profile");
-    try
-    {
         using var form = new Form { ClientSize = new Size(800, 600), ShowInTaskbar = false };
         var dashboard = new BasicView(() => {}, _ => {}, null, () => Task.CompletedTask, "ocean", _ => {}, "C");
+        dashboard.RequestTuning = command => dashboard.SetTuning(command=="reset" ? tuning.Reset() : tuning.Apply(command));
+        dashboard.SetTuning(tuning.State());
         form.Controls.Add(dashboard);
         form.Show();
         Application.DoEvents();
@@ -156,19 +166,9 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         Press("Разгон");
         Check(fan.Value == fan.Maximum, "Keep unsaved values when switching tabs");
         Press("Применить");
-        Check(TuningProfile.Load()["gpuFan"] == 100, "Persist profile in HKCU");
+        Check(pwm == 100 && sliders.Count(s => s.Enabled) == 3, "Apply only available control");
         Press("Сбросить по умолчанию");
-        Check(fan.Value != fan.Maximum && TuningProfile.Load()["gpuFan"] == 100, "Reset is a draft");
-        Press("Применить");
-        Check(TuningProfile.Load()["gpuFan"] == 50, "Persist reset");
-        Console.WriteLine("Basic tuning tab and Windows profile persistence OK");
-    }
-    finally
-    {
-        using (var key = current.OpenSubKey(Preferences.Key, true))
-            key?.DeleteValue("TuningProfile", false);
-        using var remaining = current.OpenSubKey(Preferences.Key);
-        if (remaining is { ValueCount: 0, SubKeyCount: 0 }) current.DeleteSubKey(Preferences.Key, false);
-    }
+        Check(fan.Value == 0 && pwm==49, "Reset returns auto");
+        Console.WriteLine("Basic tuning tab OK");
 }
 #endif

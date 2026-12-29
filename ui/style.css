@@ -418,3 +418,13 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
 .profileNote [data-kind=error]{color:var(--danger)}
 .profileNote [data-kind=saved]{color:var(--ok)}
 [data-motion=off] .tuneTrack input::-webkit-slider-thumb{transition:none}
+.tuneField.unavailable{height:auto;min-height:var(--row);border-top:1px solid var(--border);padding-block:6px}
+.unavailable label{cursor:default}
+.tuneField .why,.tuneField .observed{font-size:12px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.tuneField .observed:empty{display:none}
+.tuneField .observed{color:var(--color)}
+.tuneField output{white-space:nowrap}
+#tuning .tuneField:not(.unavailable){height:auto;min-height:var(--row)}
+#tuning .tuneField>.row{gap:5px}
+#profileFeedback{overflow-wrap:anywhere}
+#adminTuning{display:inline-flex;font-size:12px;margin-left:10px;color:var(--cpu)}

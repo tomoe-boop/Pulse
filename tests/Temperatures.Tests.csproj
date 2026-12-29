@@ -9,12 +9,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../HardwareTuning.cs" />
     <Compile Include="../MemoryCleaner.cs" Link="MemoryCleaner.cs" />
     <Compile Include="../Temperatures.cs" Link="Temperatures.cs" />
     <Compile Include="../TuningProfile.cs" Link="TuningProfile.cs" />
     <EmbeddedResource Include="../ui/tuning.json" LogicalName="Pulse.ui.tuning.json" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <Compile Include="../CpuTuning.cs" />
+    <Compile Include="../NvidiaTuning.cs" />
+    <Compile Include="../FanTuning.cs" />
+    <Compile Include="../AmdTuning.cs" />
     <Compile Include="../BasicView.cs" Link="BasicView.cs" />
     <Compile Include="../BasicTuning.cs" Link="BasicTuning.cs" />
     <Compile Include="../Preferences.cs" Link="Preferences.cs" />

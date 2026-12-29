@@ -99,9 +99,21 @@ with sync_playwright() as pw:
     p.click('[data-page=tuning]')
     assert p.inner_text('#cpuTuningModel').startswith('<script>')
     assert p.inner_text('#cpuTuningTemp')=='—'
+    assert p.is_disabled('#applyTuning') and not p.locator('#cpuVoltage').count()
+    def provide(settings=None,success=True):
+        settings=settings or {}
+        supported=[dict(f,current=settings.get(f['id'],f['initial']),active=f['id'] in settings,
+            source='driver') for f in fields if f['id'] in ('gpuTempLimit','ramFan','gpuMemory','gpuCore')]
+        supported[0].update(label='Смещение ядра',min=-150,max=250,step=5,current=0)
+        p.evaluate('s=>postSample(s)',dict(type='tuning-state',controls=supported,
+            reasons={'cpuVoltage':'BIOS / UEFI'},message='' if success else 'Ошибка записи',success=success))
+    provide()
+    assert p.locator('#tuning input[type=range]').count()==4
+    assert 'BIOS / UEFI' in p.inner_text('#tune-cpu')
+    assert p.input_value('#gpuCore')=='0' and p.get_attribute('#gpuCore','min')=='-150'
     p.locator('#gpuTempLimit').press('Home')
     p.locator('#ramFan').press('End')
-    p.locator('#cpuVoltage').press('ArrowLeft')
+    p.locator('#gpuCore').press('ArrowLeft')
     p.evaluate('''postSample({cpuName:'CPU',gpuName:'GeForce',gpuTemp:70,ramTemp:null,cpuTemp:55,
         ramLoad:40,gpuLoad:10,cpuLoad:15,used:6.4,total:16,uptime:7401,rows:[
         {id:'1',group:'gpu',device:'GeForce',kind:'Fan',name:'GPU Fan',value:720},
@@ -109,27 +121,27 @@ with sync_playwright() as pw:
         {id:'3',group:'gpu',device:'GeForce',kind:'Clock',name:'GPU Memory',value:1500}]})''')
     assert p.inner_text('#gpuFanReading')==''
     assert p.inner_text('#gpuMemoryReading')=='Сейчас 1500 МГц'
-    assert p.inner_text('#cpuVoltageValue')=='1,095 В'
+    assert p.inner_text('#cpuVoltageValue')=='—' and p.input_value('#gpuCore')=='-5'
     assert not p.locator('#gpuTempLimitReading.limitReached').count()
     assert p.evaluate('messages')==['ready']
     p.click('#applyTuning')
-    assert p.is_disabled('#applyTuning') and p.is_disabled('#cpuVoltage')
-    expected={**defaults,'gpuTempLimit':60,'ramFan':100,'cpuVoltage':1095}
+    assert p.is_disabled('#applyTuning') and p.is_disabled('#gpuCore')
+    expected={'gpuTempLimit':60,'ramFan':100,'gpuCore':-5}
     assert p.evaluate("messages.at(-1)").startswith('tuning:')
     assert p.evaluate("JSON.parse(messages.at(-1).slice(7))")==expected
-    p.evaluate("postSample({type:'tuning-result',success:false})")
-    assert p.is_enabled('#applyTuning') and p.get_attribute('#profileState','data-kind')=='error'
-    assert p.inner_text('#ramFanValue')=='100 %'
+    provide(success=False)
+    assert p.is_disabled('#applyTuning') and p.get_attribute('#profileState','data-kind')=='error'
+    assert p.inner_text('#ramFanValue')=='40 %' and 'Ошибка записи' in p.inner_text('#profileFeedback')
+    p.locator('#gpuTempLimit').press('Home')
     p.click('#applyTuning')
-    p.evaluate("postSample({type:'tuning-result',success:true})")
+    provide({'gpuTempLimit':60})
     assert p.get_attribute('#profileState','data-kind')=='saved'
     assert p.locator('#gpuTempLimitReading.limitReached').count()==1
     p.click('#resetTuning')
-    p.click('#applyTuning')
-    assert p.evaluate("JSON.parse(messages.at(-1).slice(7))")==defaults
-    p.evaluate("postSample({type:'tuning-result',success:true})")
+    assert p.evaluate("messages.at(-1)")=='tuning-reset'
+    provide()
     assert not p.locator('#gpuTempLimitReading.limitReached').count()
-    print('Tuning: 11 sliders, units, GPU-only limit, live readings, draft, apply, failure and reset OK')
+    print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
     p.evaluate('''postSample({cpuName:'CPU',gpuName:'GeForce',gpuTemp:50,ramTemp:null,cpuTemp:null,
         ramLoad:40,gpuLoad:0,cpuLoad:10,used:6.4,total:16,uptime:7402,
@@ -209,7 +221,9 @@ with sync_playwright() as pw:
     p.set_viewport_size({'width':500,'height':460})
     assert p.evaluate('document.body.scrollWidth <= innerWidth')
     p.click('[data-page=tuning]')
-    assert p.inner_text('#gpuTempLimitValue')=='60 °C' and p.inner_text('#cpuVoltageValue')=='1,095 В'
+    assert p.inner_text('#gpuTempLimitValue')=='—' and p.inner_text('#cpuVoltageValue')=='—'
+    provide()
+    assert p.inner_text('#gpuTempLimitValue')=='80 °C' and p.is_disabled('#applyTuning')
     assert p.evaluate('document.body.scrollWidth <= innerWidth')
     assert p.is_visible('#applyTuning') and p.is_visible('#resetTuning')
     p.click('#settings')

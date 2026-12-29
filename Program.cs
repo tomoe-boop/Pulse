@@ -40,7 +40,13 @@ sealed class Dashboard : Form
     volatile bool paused;
     volatile int interval = 1000;
     Task? reader;
-    bool exiting;
+    bool exiting, closingComplete;
+    TuningState? tuningState;
+    readonly SemaphoreSlim wake = new(0,1);
+    readonly Mutex tuningMutex = new(false, @"Local\Pulse.Tuning");
+    bool ownsTuning, pending;
+    string? requested;
+    string? exitWarning;
     bool restarting;
     bool cleaning;
     Preferences preferences = Preferences.Load();
@@ -89,7 +95,7 @@ sealed class Dashboard : Form
             page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
         page = page.Replace("/*PREFS*/", "window.pulseSettings=" + preferences.ToJson() + ";");
         page = page.Replace("/*TUNING_FIELDS*/", JsonSerializer.Serialize(TuningProfile.Fields, JsonSerializerOptions.Web))
-            .Replace("/*TUNING_VALUES*/", JsonSerializer.Serialize(TuningProfile.Load()));
+            .Replace("/*TUNING_VALUES*/", "null");
         return Installed ? page.Replace("<body>", "<body data-installed>") : page;
     }
     async void Initialize(object? sender, EventArgs args)
@@ -140,10 +146,9 @@ sealed class Dashboard : Form
                     case "elevate": BeginInvoke(() => Restart(true)); break;
                     case "resume": paused = false; break;
                     case "clean-memory": BeginInvoke(async () => await CleanMemoryAsync(false)); break;
+                    case "tuning-reset": BeginInvoke(() => RequestTuning("reset")); break;
                     case string command when command.StartsWith("tuning:", StringComparison.Ordinal):
-                        bool success = command.Length <= 7 + TuningProfile.MaxLength &&
-                            TuningProfile.Parse(command[7..]) is { } values && TuningProfile.Save(values);
-                        web.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "tuning-result", success }));
+                        BeginInvoke(() => RequestTuning(command.Length <= TuningProfile.MaxLength + 7 ? command[7..] : ""));
                         break;
                     default:
                         if (message.StartsWith("prefs:", StringComparison.Ordinal) && message.Length <= 262 &&
@@ -179,6 +184,8 @@ sealed class Dashboard : Form
         Text = "Pulse — Базовый режим";
         basic = new BasicView(OpenPawnIo, Restart, Installed ? Uninstall : null,
             () => CleanMemoryAsync(true), preferences.Theme, theme => ChangePreferences(preferences with { Theme = theme }), preferences.Unit);
+        basic.RequestTuning = RequestTuning;
+        if (tuningState != null) basic.SetTuning(tuningState);
         Controls.Add(basic);
         reader ??= Task.Run(Poll);
     }
@@ -259,6 +266,11 @@ sealed class Dashboard : Form
     void Restart(bool elevate)
     {
         if (exiting || restarting) return;
+        if (pending || tuningState?.Active == true)
+        {
+            MessageBox.Show(this,"Перед перезапуском сбросьте изменения на вкладке «Разгон».","Pulse");
+            return;
+        }
         restarting = true;
         try
         {
@@ -299,36 +311,131 @@ sealed class Dashboard : Form
             else browser?.CoreWebView2.PostWebMessageAsJson(json);
         });
     }
+    void ShowTuning(TuningState state)
+    {
+        if (exiting) return;
+        state = state with { canElevate = !isAdmin };
+        tuningState = state;
+        pending = false;
+        if (!state.Active && ownsTuning)
+        {
+            tuningMutex.ReleaseMutex();
+            ownsTuning = false;
+        }
+        if (basic != null) basic.SetTuning(state);
+        else browser?.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(state));
+    }
+
+    void RequestTuning(string command)
+    {
+        if (exiting || pending || tuningState == null) return;
+        var state = tuningState;
+        var prompt = state.Describe(command);
+        if (prompt == null)
+        {
+            ShowTuning(state with { message = "Проверьте значения.", success = false });
+            return;
+        }
+        pending = true;
+        var reply = MessageBox.Show(this,prompt,"Pulse — Разгон",MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+        if (exiting || tuningState != state) return;
+        if (reply != DialogResult.Yes)
+        {
+            ShowTuning(state with { message = "Отменено. Изменения не отправлены.", success = false });
+            return;
+        }
+        if (!ownsTuning)
+        {
+            try { ownsTuning = tuningMutex.WaitOne(0); }
+            catch (AbandonedMutexException) { ownsTuning = true; }
+        }
+        if (!ownsTuning)
+        {
+            ShowTuning(state with { message = "Настройками управляет другое окно Pulse.", success = false });
+            return;
+        }
+        Interlocked.Exchange(ref requested,command);
+        wake.Release();
+    }
+
     async Task Poll()
     {
+        void Publish(TuningState state)
+        {
+            if (!stop.IsCancellationRequested) BeginInvoke(() => ShowTuning(state));
+        }
         try
         {
             using var sensors = new Sensors();
             sensors.Open();
-            while (!stop.IsCancellationRequested)
+            bool discovered = false;
+            try
             {
-                var start = Environment.TickCount64;
-                if (!paused)
+                while (!stop.IsCancellationRequested)
                 {
-                    try { var snapshot = sensors.Read(); if (!paused) Send(snapshot); }
-                    catch (Exception) { Send(new { error = "Ошибка чтения датчиков. Повторяем опрос…" }); }
+                    long start = Environment.TickCount64;
+                    var command = Interlocked.Exchange(ref requested,null);
+                    bool failed = false;
+                    if (!paused || !discovered || command != null || sensors.Tuning?.HasFans == true)
+                    {
+                        try { var snapshot = sensors.Read(); if (!paused) Send(snapshot); }
+                        catch (Exception)
+                        {
+                            failed = true;
+                            Send(new { error = "Ошибка чтения датчиков. Повторяем опрос…" });
+                        }
+                    }
+                    if (sensors.Tuning is { } tuning && !stop.IsCancellationRequested)
+                    {
+                        if (!discovered) { Publish(tuning.State()); discovered = true; }
+                        if (command == "reset") Publish(tuning.Reset());
+                        else if (failed && tuning.HasFans) Publish(tuning.Reset(true));
+                        else if (tuning.ProtectFans() is { } alert) Publish(alert);
+                        else if (command != null)
+                            Publish(failed ? tuning.State("Ошибка датчиков. Запрос отменён.",false) : tuning.Apply(command));
+                    }
+                    int rate = sensors.Tuning?.HasFans == true ? Math.Min(interval,1000) : paused ? 200 : interval;
+                    await wake.WaitAsync((int)Math.Max(50,rate-(Environment.TickCount64-start)),stop.Token);
                 }
-                await Task.Delay(paused ? 200 : (int)Math.Max(50, interval - (Environment.TickCount64 - start)), stop.Token);
+            }
+            finally
+            {
+                if (sensors.Tuning is {Active:true} session)
+                {
+                    var result = session.Reset();
+                    if (!result.success) exitWarning = result.message;
+                }
             }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception) { if (!stop.IsCancellationRequested) Send(new { error = "Не удалось запустить мониторинг. Перезапустите Pulse." }); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            const string error = "Не удалось запустить мониторинг. Перезапустите Pulse.";
+            Send(new { error });
+            Publish(new([],new(),error,false));
+        }
     }
+
     async void ClosingDashboard(object? sender, FormClosingEventArgs e)
     {
+        if (closingComplete) return;
+        e.Cancel = true;
         if (exiting) return;
         exiting = true;
         stop.Cancel();
-        if (reader == null || reader.IsCompleted) return;
-        e.Cancel = true;
         Hide();
         await Task.Yield();
-        await Task.WhenAny(reader, Task.Delay(4000));
+        if (reader != null)
+        {
+            if (pending || ownsTuning) await reader;
+            else await Task.WhenAny(reader,Task.Delay(4000));
+        }
+        if (exitWarning != null) MessageBox.Show(exitWarning,"Pulse — проверьте настройки вручную",
+            MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        if (ownsTuning) tuningMutex.ReleaseMutex();
+        tuningMutex.Dispose();
+        closingComplete = true;
         Close();
     }
 }

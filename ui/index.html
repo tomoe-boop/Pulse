@@ -46,11 +46,11 @@
 <article><div class="row filters"><label class="search"><i data-i="search"></i><input id="query" placeholder="Поиск по датчикам" type="search"></label><label class="select"><select id="group" aria-label="Группа датчиков"></select><i data-i="chevron"></i></label><button class="outlined" id="reset"><i data-i="reset"></i>Сбросить мин/макс</button></div>
 <div class="table"><table><thead><tr><th>Датчик</th><th>Сейчас</th><th>Минимум</th><th>Максимум</th></tr></thead><tbody id="readings"></tbody></table></div></article>
 </section>
-<section id="tuning" aria-label="Редактор профиля разгона" hidden>
+<section id="tuning" aria-label="Управление оборудованием" hidden>
 <div class="grid" id="tuningCards"></div>
 <div class="tuningFooter">
-<div class="profileNote"><i data-i="info"></i><div><strong id="profileFeedback">Локальный профиль Pulse</strong>
-<p>«Применить» сохраняет значения для сравнения с датчиками. Настройки оборудования не меняются.</p></div></div>
+<div class="profileNote"><i data-i="info"></i><div><strong id="profileFeedback">Проверяем возможности оборудования…</strong>
+<button id="adminTuning" hidden>Запустить от администратора</button><p id="tuningHint">Изменения потребуют подтверждения. Сброс вернёт исходные настройки.</p></div></div>
 <div class="tuningActions"><button class="outlined" id="resetTuning"><i data-i="reset"></i>Сбросить по умолчанию</button>
 <button class="primary" id="applyTuning"><i data-i="check"></i>Применить</button></div>
 </div>
@@ -73,7 +73,7 @@
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
 <p id="prefMessage" role="status">Настройки сохраняются автоматически.</p>
-<p id="about">Pulse 1.4.1 · LibreHardwareMonitor</p>
+<p id="about">Pulse 1.5.0 · LibreHardwareMonitor</p>
 <div id="removal" hidden>
 <button id="uninstall" class="outlined"><i data-i="trash"></i>Удалить Pulse с ПК</button>
 <p>Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.</p>

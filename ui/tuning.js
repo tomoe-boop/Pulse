@@ -1,25 +1,22 @@
-// The profile is independent of the sensor stream. Only Apply can change saved values.
+// Only the HTML demo uses the example ranges. Real controls come from the polling thread.
 const tuning=(()=>{
- const fields=window.tuningFields;
+ const schema=window.tuningFields;
  const devices={gpu:'Видеокарта',cpu:'Процессор (CPU)',ram:'Оперативная память (ОЗУ)'};
- const defaults=Object.fromEntries(fields.map(f=>[f.id,f.initial]));
- const isProfile=p=>p&&Object.keys(p).length===fields.length&&fields.every(f=>{
-  const n=p[f.id];
-  return Number.isInteger(n)&&n>=f.min&&n<=f.max&&(n-f.min)%f.step===0;
- });
- let stored=window.tuningValues;
- if(demo)try{stored=JSON.parse(localStorage.getItem('pulse.tuning'))}catch{}
- let applied=isProfile(stored)?{...stored}:{...defaults};
- let draft={...applied},pending=null;
+ const defaults=Object.fromEntries(schema.map(f=>[f.id,f.initial]));
+ let fields=[],applied={},draft={},busy=false,active=false;
  const state=$('profileState'),apply=$('applyTuning'),reset=$('resetTuning');
  const scale=f=>f.unit==='В'?1000:1;
- const display=(f,n)=>fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
+ const display=(f,n)=>f.fan&&n===f.min||!demo&&f.id==='cpuCore'&&n===0?'Авто':
+   fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
  const position=(f,n)=>100*(n-f.min)/(f.max-f.min)+'%';
  function slider(f){
   const symbol={'%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
+  if(f.disabled)return `<div class="tuneField unavailable">
+    <div class="row"><label>${icon(symbol)}${esc(f.label)}</label><output id="${f.id}Value">—</output></div>
+    <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span></div>`;
   const factor=scale(f);
   return `<div class="tuneField">
-   <div class="row"><label for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
+   <div class="row"><label title="${esc(f.source)}" for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
    <output for="${f.id}" id="${f.id}Value"></output></div>
    <div class="tuneTrack"><input type="range" id="${f.id}" min="${f.min/factor}" max="${f.max/factor}" step="${f.step/factor}">
    <span class="savedTick" hidden></span></div>
@@ -31,16 +28,28 @@ const tuning=(()=>{
     <svg id="${k}Trend" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="scale row"><span>1 мин</span><span>Сейчас</span></div></div>`;
  }
+ function render(rows){
  $('tuningCards').innerHTML=Object.entries(devices).map(([k,name])=>
   `<article id="tune-${k}" aria-labelledby="tune-${k}-name" class="tuneCard" style="--color:var(--${k})">
    <div class="tuneDevice"><h2 id="tune-${k}-name">${icon(k)}${name}</h2>
    <div class="model" id="${k}TuningModel"></div>
    <div class="tuneTemp" title="По данным датчиков">${icon('temp')}<b id="${k}TuningTemp">—</b></div>
    <img alt="" src="${art[k]}"></div>
-   ${fields.filter(f=>f.group===k).map(slider).join('')}
+   ${rows.filter(f=>f.group===k).map(slider).join('')}
    ${k==='gpu'?'':loadChart(k)}
   </article>`).join('');
 
+ for(const f of fields){
+  const el=$(f.id);
+  el.oninput=()=>{
+   draft[f.id]=Math.round(el.valueAsNumber*scale(f));
+   paint(f);
+   status(dirty()?'Есть изменения':'Готово',dirty()?'dirty':'normal');
+  };
+  paint(f);
+ }
+ if(page==='tuning')updateReadings();
+ }
  function paint(f){
   const el=$(f.id),n=draft[f.id],value=display(f,n);
   el.value=n/scale(f);
@@ -50,68 +59,70 @@ const tuning=(()=>{
   const tick=el.nextElementSibling;
   tick.hidden=n===applied[f.id];
   tick.style.left=position(f,applied[f.id]);
-  tick.title='В профиле — '+display(f,applied[f.id]);
+  tick.title='До изменения — '+display(f,applied[f.id]);
   el.closest('.tuneField').classList.toggle('edited',!tick.hidden);
  }
- function statusLine(text,kind){
+ const changes=()=>Object.fromEntries(fields.filter(f=>draft[f.id]!==applied[f.id]).map(f=>[f.id,draft[f.id]]));
+ const dirty=()=>Object.keys(changes()).length>0;
+ function status(text,kind,message=''){
   state.textContent=text;
   state.dataset.kind=kind;
   const feedback=$('profileFeedback');
-  feedback.textContent=kind==='normal'?'Локальный профиль Pulse':text;
+  feedback.textContent=message||(demo?'Демонстрационный профиль':text);
   feedback.dataset.kind=kind;
- }
- function changed(){
-  const dirty=fields.some(f=>draft[f.id]!==applied[f.id]);
-  statusLine(dirty?'Есть изменения':'Профиль Pulse',dirty?'dirty':'normal');
- }
- function refresh(){
-  for(const f of fields)paint(f);
-  changed();
- }
- for(const f of fields){
-  const el=$(f.id);
-  el.oninput=()=>{
-   draft[f.id]=Math.round(el.valueAsNumber*scale(f));
-   paint(f);
-   changed();
-  };
- }
- function lock(busy){
   for(const f of fields)$(f.id).disabled=busy;
-  reset.disabled=apply.disabled=busy;
+  reset.disabled=busy||!(dirty()||active);
+  apply.disabled=busy||!dirty();
+  $('adminTuning').disabled=busy||dirty();
   apply.setAttribute('aria-busy',String(busy));
  }
- function finish(success,temporary=false){
-  if(!pending)return;
-  if(success){
-   applied=pending;
-   refresh();
-   if(page==='tuning')updateReadings();
-   statusLine(temporary?'Применено до закрытия страницы':'Профиль сохранён','saved');
-  }else statusLine('Не удалось сохранить профиль','error');
-  pending=null;
-  lock(false);
+ function receive(payload){
+  busy=false;
+  active=payload.controls.some(c=>c.active);
+  const rows=schema.map(f=>{
+   const option=payload.controls.find(c=>c.id===f.id);
+   if(option?.unknown)return {...f,disabled:true,reason:'Состояние неизвестно. Повторите сброс.'};
+   return option?{...f,...option}:{...f,disabled:true,reason:payload.reasons[f.id]||'Не поддерживается'};
+  });
+  fields=rows.filter(f=>!f.disabled);
+  applied=Object.fromEntries(fields.map(f=>[f.id,f.current]));
+  draft={...applied};
+  render(rows);
+  $('adminTuning').hidden=!payload.canElevate||active;
+  const ready=fields.length?'Доступно '+fields.length+' из '+schema.length:'Нет доступных регуляторов';
+  status(!payload.success?'Проверьте настройки':active?'Настройки активны':ready,
+   !payload.success?'error':active?'saved':'normal',payload.message||ready);
+  $('tuningHint').textContent='Лимит ЦП задаётся планом Windows. Сброс вернёт исходные значения. При выходе Pulse попробует отменить изменения.';
  }
+ function submit(message){
+  busy=true;
+  status('Ждём подтверждения…','normal');
+  try{send(message)}catch{busy=false;status('Ошибка связи','error')}
+ }
+ $('adminTuning').onclick=()=>send('elevate');
  apply.onclick=()=>{
-  if(pending||!isProfile(draft))return;
-  pending={...draft};
-  lock(true);
-  statusLine('Сохранение…','normal');
-  const json=JSON.stringify(pending);
-  if(host){
-   try{send('tuning:'+json)}catch{finish(false)}
-  }else if(demo){
-   try{localStorage.setItem('pulse.tuning',json);finish(true)}catch{finish(true,true)}
-  }else finish(false);
+  if(busy||!dirty())return;
+  if(!demo){submit('tuning:'+JSON.stringify(changes()));return}
+  applied={...draft};active=true;
+  render(fields);
+  status('Демо · применено','saved');
  };
  reset.onclick=()=>{
-  if(pending)return;
-  draft={...defaults};
-  refresh();
-  if(state.dataset.kind==='dirty')statusLine('Сброшено. Нажмите «Применить»','dirty');
-  else statusLine('Значения по умолчанию','normal');
+  if(busy)return;
+  if(!demo&&active){submit('tuning-reset');return}
+  draft=demo?{...defaults}:{...applied};
+  for(const f of fields)paint(f);
+  status('Сброшено',dirty()?'dirty':'normal');
  };
- refresh();
+ if(demo){
+  fields=schema;applied={...defaults};draft={...defaults};
+  render(schema);
+  $('tuningHint').textContent='Деморежим. Настройки оборудования не меняются.';
+  status('Деморежим','normal');
+ }else{
+  render(schema.map(f=>({...f,disabled:true,reason:'Проверяем поддержку…'})));
+  status('Проверка…','normal');
+ }
 
  function trend(k){
   const end=points.at(-1)?.t??0,start=end-60000;
@@ -149,21 +160,21 @@ const tuning=(()=>{
    (group!=='gpu'||r.device===data.gpuName)&&names.includes(r.name)&&valid(r.value))?.value;
   const actual={
    gpuCore:data.gpuClock, gpuTempLimit:data.gpuTemp, cpuCore:data.cpuClock,
-   gpuFan:read('gpu','Control','GPU Fan','GPU Fan #1'), gpuMemory:read('gpu','Clock','GPU Memory','GPU Memory Clock'),
+   gpuFan:read('gpu','Control','GPU Fan','GPU Fan #1','GPU Fan 1'), gpuMemory:read('gpu','Clock','GPU Memory','GPU Memory Clock'),
    gpuVoltage:read('gpu','Voltage','GPU Core','GPU Voltage'),
    cpuFan:read('board','Control','CPU Fan','CPU FAN','CPU_FAN'),
    cpuVoltage:read('cpu','Voltage','CPU Core','Core (SVI2 TFN)')??read('board','Voltage','CPU VCore','Vcore'),
    ramClock:read('ram','Clock','Memory Clock','DRAM Clock'),ramVoltage:read('board','Voltage','DRAM Voltage','VDIMM'),
    ramFan:read('board','Control','DIMM Fan','DRAM Fan','RAM Fan')
   };
-  for(const f of fields){
+  for(const f of schema){
    const el=$(f.id+'Reading'),n=actual[f.id];
    const reading=val(n,f.unit,f.unit==='В'?3:0);
-   const atLimit=f.id==='gpuTempLimit'&&valid(n)&&n>=applied[f.id];
+   const atLimit=f.id==='gpuTempLimit'&&applied[f.id]!=null&&valid(n)&&n>=applied[f.id];
    el.classList.toggle('limitReached',atLimit);
    el.textContent=valid(n)?(paused?'Пауза ':atLimit?'⚠ ':'Сейчас ')+reading:'';
-   el.title=valid(n)?(atLimit?'Достигнут лимит профиля. ':'')+'По датчику — '+reading+'. В профиле — '+display(f,applied[f.id]):'';
+   el.title=valid(n)?'По датчику — '+reading:'';
   }
  }
- return {finish,updateReadings};
+ return {receive,updateReadings};
 })();

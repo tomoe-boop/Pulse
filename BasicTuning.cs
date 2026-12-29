@@ -1,9 +1,12 @@
-using System.Globalization;
+using System.Text.Json;
 
 namespace Pulse;
 
 sealed partial class BasicView
 {
+    internal Action<string>? RequestTuning;
+    internal Action<TuningState> SetTuning { get; private set; } = null!;
+
     TableLayoutPanel BuildTuning(out Action<Palette> applyTheme)
     {
         var pane = new TableLayoutPanel
@@ -28,10 +31,16 @@ sealed partial class BasicView
         };
 
         // This draft is independent of the sensor snapshots and survives tab changes.
-        var draft = TuningProfile.Load();
+        var draft = new Dictionary<string,int>();
+        var options = new Dictionary<string,TuningOption>();
+        var labels = new Dictionary<string,Label>();
+        var values = new Dictionary<string,Label>();
+        bool loading = false;
+        Button? applyButton = null;
+        Button? resetButton = null;
         var sliders = new Dictionary<string, TrackBar>();
         var titles = new Dictionary<string, Label>();
-        var note = Caption("Локальный профиль Pulse. Значения сохраняются только в приложении и не меняют работу оборудования.");
+        var note = Caption("Проверяем возможности оборудования…");
         var result = Caption("");
         Row(note);
         foreach (var (group, name) in new[] { ("gpu", "Видеокарта"), ("cpu", "Процессор (CPU)"), ("ram", "Оперативная память (ОЗУ)") })
@@ -45,30 +54,26 @@ sealed partial class BasicView
             {
                 var value = Caption("");
                 value.TextAlign = ContentAlignment.MiddleRight;
-                Row(Caption(field.Label), value);
+                labels[field.Id] = Caption(field.Label);
+                values[field.Id] = value;
+                Row(labels[field.Id], value);
                 var slider = new TrackBar
                 {
                     AccessibleName = name + " · " + field.Label, Dock = DockStyle.Fill,
                     AutoSize = false, Height = LogicalToDeviceUnits(30), TickStyle = TickStyle.None,
-                    Minimum = 0, Maximum = (field.Max - field.Min) / field.Step, SmallChange = 1,
-                    Value = (draft.GetValueOrDefault(field.Id, field.Initial) - field.Min) / field.Step,
-                    Margin = new Padding(0, 0, 0, 3)
+                    Minimum = 0, Enabled = false, Margin = new Padding(0, 0, 0, 3)
                 };
                 sliders[field.Id] = slider;
-                void RefreshValue()
-                {
-                    int raw = field.Min + slider.Value * field.Step;
-                    draft[field.Id] = raw;
-                    string number = field.Unit == "В"
-                        ? (raw / 1000m).ToString("0.000", CultureInfo.GetCultureInfo("ru-RU"))
-                        : raw.ToString();
-                    value.Text = (number + " " + field.Unit).TrimEnd();
-                }
-                RefreshValue();
                 slider.ValueChanged += (_, _) =>
                 {
-                    RefreshValue();
-                    result.Text = "Чтобы сохранить изменения, нажмите «Применить».";
+                    if (loading || !options.TryGetValue(field.Id,out var o)) return;
+                    int n = o.min + slider.Value * o.step;
+                    value.Text = o.Format(n);
+                    if (n == o.current) draft.Remove(field.Id);
+                    else draft[field.Id] = n;
+                    applyButton!.Enabled = draft.Count > 0;
+                    resetButton!.Enabled = draft.Count > 0 || options.Values.Any(x => x.active);
+                    result.Text = draft.Count > 0 ? "Для записи в драйвер или Windows нажмите «Применить»." : "";
                 };
                 Row(slider);
             }
@@ -79,23 +84,54 @@ sealed partial class BasicView
             AutoSize = true, Dock = DockStyle.Fill, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Margin = new Padding(0, 12, 0, 0)
         };
-        var save = ActionButton(actions, "Применить", (_, _) =>
+        TuningState? last = null;
+        var save = applyButton = ActionButton(actions, "Применить", (_, _) =>
+            RequestTuning?.Invoke(JsonSerializer.Serialize(draft)));
+        var reset = resetButton = ActionButton(actions, "Сбросить по умолчанию", (_, _) =>
         {
-            result.Text = TuningProfile.Save(draft)
-                ? "Профиль сохранён в Pulse. Параметры оборудования не изменены."
-                : "Не удалось сохранить профиль. Попробуйте ещё раз.";
+            if (last?.Active == true) RequestTuning?.Invoke("reset");
+            else if (last != null) SetTuning(last with {message = "Черновик сброшен."});
         });
-        var reset = ActionButton(actions, "Сбросить по умолчанию", (_, _) =>
+        save.Enabled = reset.Enabled = false;
+        SetTuning = state =>
         {
-            foreach (var field in TuningProfile.Fields)
-                sliders[field.Id].Value = (field.Initial - field.Min) / field.Step;
-            result.Text = "Выбраны значения по умолчанию. Для сохранения нажмите «Применить».";
-        });
+            loading = true;
+            last = state;
+            options = state.controls.ToDictionary(o => o.id);
+            draft.Clear();
+            save.Enabled = false;
+            reset.Enabled = state.Active;
+            note.Text = "Настройки действуют до выхода. Сброс возвращает исходные значения.";
+            result.Text = state.message;
+            foreach (var f in TuningProfile.Fields)
+            {
+                var bar = sliders[f.Id];
+                bar.Enabled = options.TryGetValue(f.Id,out var o) && !o.unknown;
+                if (o?.unknown == true)
+                {
+                    labels[f.Id].Text = f.Label + " · Проверьте вручную и повторите сброс.";
+                    values[f.Id].Text = "—";
+                    continue;
+                }
+                if (o == null)
+                {
+                    labels[f.Id].Text = f.Label + " · " + state.reasons.GetValueOrDefault(f.Id,"Недоступно");
+                    values[f.Id].Text = "—";
+                    continue;
+                }
+                labels[f.Id].Text = o.label + " · " + o.source;
+                bar.Maximum = (o.max - o.min)/o.step;
+                bar.Value = (o.current-o.min)/o.step;
+                values[f.Id].Text = o.Format(o.current);
+            }
+            loading = false;
+        };
         Row(result);
         Row(actions);
         pane.SizeChanged += (_, _) =>
         {
             int width = Math.Max(1, pane.ClientSize.Width - pane.Padding.Horizontal);
+            foreach (var label in labels.Values) label.MaximumSize = new Size(Math.Max(100,width-110),0);
             note.MaximumSize = result.MaximumSize = actions.MaximumSize = new Size(width, 0);
         };
         applyTheme = palette =>

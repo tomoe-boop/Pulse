@@ -173,6 +173,30 @@ class Sensors : IDisposable
         if (!found || seconds <= 0) return (null, null);
         return (down * 8e-6 / seconds, up * 8e-6 / seconds);
     }
+    readonly AmdTuning amd = new();
+    internal HardwareTuning? Tuning { get; private set; }
+    readonly Dictionary<string,double?> temperatures = [];
+    bool FanSafe(string id) => temperatures.GetValueOrDefault(id) is double t && t > 0 && t < (id == "ramFan" ? 55 : 80);
+    HardwareTuning Discover(IHardware[] hardware, IHardware? gpu)
+    {
+        List<HardwareKnob> knobs = [];
+        var reasons = TuningProfile.Fields.ToDictionary(f => f.Id, f => f.Id switch
+        {
+            "ramClock" or "ramVoltage" => "Настраивается в BIOS / UEFI платы.",
+            "cpuVoltage" => "Управление напряжением ЦП доступно в BIOS / UEFI.",
+            "cpuFan" or "ramFan" when !admin => "Для проверки разъёмов нужны права администратора.",
+            "cpuFan" or "ramFan" or "gpuFan" => "Не найден однозначно определённый канал PWM с обратной связью.",
+            _ => "Драйвер не предоставляет поддерживаемый регулятор."
+        });
+        CpuTuning.Discover(knobs,reasons);
+        FanTuning.Discover(hardware,gpu,knobs,reasons,FanSafe);
+        if (gpu?.HardwareType == HardwareType.GpuAmd)
+            amd.Discover(gpu.Identifier.ToString(),knobs,reasons);
+        else if (gpuName.StartsWith("NVIDIA ",StringComparison.OrdinalIgnoreCase))
+            NvidiaTuning.Discover(gpuName,FanSafe("gpuFan"),knobs,reasons);
+
+        return new(knobs,reasons,FanSafe);
+    }
     public object Read()
     {
         var rows = new List<Reading>();
@@ -208,6 +232,10 @@ class Sensors : IDisposable
         info["Датчик ОЗУ"] = Source(ramSensor);
         var gpuTemp = Find(g, "Temperature", "GPU Core", "GPU Temperature", "GPU Edge", "GPU Package")
             ?? Find(g, "Temperature", "GPU");
+        temperatures["gpuFan"] = gpuTemp;
+        temperatures["cpuFan"] = cpuTemp;
+        temperatures["ramFan"] = ramTemp;
+        Tuning ??= Discover(hardware,gpu);
         var cpuLoad = CpuLoad() ?? Find(c, "Load", "CPU Total");
         var gpuLoad = Find(g, "Load", "GPU Core", "D3D 3D", "GPU 3D", "GPU Utilization")
             ?? g.Where(r => r.kind == "Load" && r.name.Contains("3D")).Max(r => r.value);
@@ -246,5 +274,10 @@ class Sensors : IDisposable
         rows.Add(new("windows/up", "net", "Windows", "Отправка", "Mbps", up));
         return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
     }
-    public void Dispose() { if (opened) computer.Close(); }
+    public void Dispose()
+    {
+        NvidiaTuning.Close();
+        amd.Dispose();
+        if (opened) computer.Close();
+    }
 }
