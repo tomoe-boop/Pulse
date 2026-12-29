@@ -58,6 +58,7 @@ internal static class NvidiaTuning
         }
         Probe(core, () => nv.Clock(core, "Смещение частоты ядра", ClockDomain.Graphics));
         Probe(memory, () => nv.Clock(memory, "Смещение частоты памяти", ClockDomain.Memory));
+        Probe("gpuPowerLimit", nv.PowerLimit);
         Probe(temperature, () => nv.Temperature(temperature));
     }
 
@@ -217,6 +218,25 @@ internal static class NvidiaTuning
                 Check(offset(device, out int current));
                 return new Setting(min, max, current);
             }, value => Check(change(device, value)));
+        }
+
+        internal HardwareKnob PowerLimit()
+        {
+            // NVML uses unsigned milliwatts. Only expose exact whole-watt settings
+            // when the original value can be restored without any rounding.
+            var bounds = Require<GetBounds>("nvmlDeviceGetPowerManagementLimitConstraints");
+            var get = Require<GetOffset>("nvmlDeviceGetPowerManagementLimit");
+            var set = Require<SetOffset>("nvmlDeviceSetPowerManagementLimit");
+            Setting Read()
+            {
+                Check(bounds(device,out int low,out int high));
+                Check(get(device,out int now));
+                if (low <= 0 || high < low || now <= 0 || now % 1000 != 0)
+                    throw new InvalidOperationException("Нет точного диапазона мощности в ваттах.");
+                return new(checked(low+999)/1000,high/1000,now/1000);
+            }
+            return Control("gpuPowerLimit","Лимит мощности","Вт","NVIDIA NVML",Read,
+                watts=>Check(set(device,checked(watts*1000))));
         }
 
         internal HardwareKnob? Fans()

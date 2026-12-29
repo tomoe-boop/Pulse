@@ -311,6 +311,7 @@ internal static class SetupSupport
             {
                 settings.DeleteValue("Preferences", false);
                 settings.DeleteValue("TuningProfile", false);
+                settings.DeleteValue("VerifiedProfile", false);
                 if (settings.ValueCount == 0 && settings.SubKeyCount == 0)
                     Registry.CurrentUser.DeleteSubKey(preferences, false);
             }

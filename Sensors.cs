@@ -19,6 +19,22 @@ class Sensors : IDisposable
     string cpuName = "Центральный процессор", gpuName = "Видеокарта не найдена", ramName = "Физическая память";
     readonly List<string> errors = [];
     string? gpuId;
+    string boardName = "";
+    static string Model(string? name)
+    {
+        var value = name?.Trim() ?? "";
+        return value.ToLowerInvariant() is "default string" or "system product name" or "unknown"
+            or "to be filled by o.e.m." or "base board product name" or "none" ? "" : value;
+    }
+    static string BiosValue(string property)
+    {
+        try
+        {
+            using var bios = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+            return Model(bios?.GetValue(property) as string);
+        }
+        catch { return ""; }
+    }
     bool opened, admin;
     readonly MonitorFallback fallback = new();
     DriverStatus driver = new("unknown", "Проверка…");
@@ -77,7 +93,7 @@ class Sensors : IDisposable
             if (i == 0) gpuName = v["Name"];
             info[$"Видеоадаптер {i + 1}"] = $"{v["Name"]} · {v["DriverVersion"]}";
         }
-        var memory = Query("PhysicalMemory", "SMBIOSMemoryType", "ConfiguredClockSpeed", "Capacity");
+        var memory = Query("PhysicalMemory", "ConfiguredVoltage", "SMBIOSMemoryType", "ConfiguredClockSpeed", "Capacity");
         if (memory.Count > 0)
         {
             var r = memory[0];
@@ -94,9 +110,26 @@ class Sensors : IDisposable
             var capacity = memory.Sum(m => ulong.TryParse(m["Capacity"], out ulong n) ? GiB(n) : 0);
             ramName = (capacity > 0 ? $"{capacity:0.#} ГБ " : "") + type + (rate is "" or "0" ? "" : "-" + rate);
             info["Модули памяти"] = memory.Count.ToString();
+            var voltages = memory.Select(m=>m["ConfiguredVoltage"]).Where(v=>int.TryParse(v,out int n) && n is > 0 and < 5000).Distinct();
+            if (voltages.Any()) info["ОЗУ · напряжение по SMBIOS"] = string.Join(" / ",voltages) + " мВ";
         }
-        if (Query("BaseBoard", "Manufacturer", "Product").FirstOrDefault() is { } board)
-            info["Материнская плата"] = (board["Manufacturer"] + " " + board["Product"]).Trim();
+        var board = Query("BaseBoard","Manufacturer","Product").FirstOrDefault();
+        var vendor = Model(board?["Manufacturer"]);
+        var product = Model(board?["Product"]);
+        if (vendor == "") vendor = BiosValue("BaseBoardManufacturer");
+        if (product == "") product = BiosValue("BaseBoardProduct");
+        if (vendor.StartsWith("Micro-Star",StringComparison.OrdinalIgnoreCase)) vendor = "MSI";
+        if (product != "") boardName = (vendor + " " + product).Trim();
+        if (Model(cpuName) is "" or "Центральный процессор")
+        {
+            try
+            {
+                using var cpuKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+                cpuName = Model(cpuKey?.GetValue("ProcessorNameString") as string);
+            }
+            catch { }
+            if (cpuName == "") cpuName = "Центральный процессор";
+        }
         if (Query("BIOS", "SMBIOSBIOSVersion").FirstOrDefault() is { } bios) info["BIOS"] = bios["SMBIOSBIOSVersion"];
         using var id = WindowsIdentity.GetCurrent();
         admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
@@ -195,7 +228,8 @@ class Sensors : IDisposable
         else if (gpuName.StartsWith("NVIDIA ",StringComparison.OrdinalIgnoreCase))
             NvidiaTuning.Discover(gpuName,FanSafe("gpuFan"),knobs,reasons);
 
-        return new(knobs,reasons,FanSafe);
+        var identity = System.Text.Json.JsonSerializer.Serialize(new[]{cpuName,boardName,gpuName,ramName,info.GetValueOrDefault("BIOS")});
+        return new(knobs,reasons,FanSafe,ProfileStore.Windows(identity),cpuName + " · " + info["Материнская плата"]);
     }
     public object Read()
     {
@@ -206,6 +240,9 @@ class Sensors : IDisposable
         var gpu = hardware.Where(h => Group(h) == "gpu").OrderByDescending(h => h.HardwareType == HardwareType.GpuNvidia ? 2 : h.HardwareType == HardwareType.GpuAmd ? 1 : 0).FirstOrDefault();
         if (gpu != null) { gpuName = gpu.Name; gpuId = gpu.Identifier.ToString() + "/"; }
         cpuName = hardware.FirstOrDefault(h => Group(h) == "cpu")?.Name ?? cpuName;
+        if (boardName == "") boardName = Model(hardware.FirstOrDefault(h=>h.HardwareType == HardwareType.Motherboard)?.Name);
+        info["Материнская плата"] = boardName == "" ? "Модель не определена" : boardName;
+        info["Процессор"] = cpuName;
         var c = rows.Where(r => r.group == "cpu").ToList();
         var g = rows.Where(r => r.group == "gpu" && gpuId != null && r.id.StartsWith(gpuId, StringComparison.Ordinal)).ToList();
         static double? Find(List<Reading> source, string kind, params string[] names)

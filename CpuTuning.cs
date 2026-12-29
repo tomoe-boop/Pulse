@@ -7,6 +7,7 @@ namespace Pulse;
 internal static class CpuTuning
 {
     static readonly Guid Processor = new("54533251-82be-4824-96c1-47b60b740d00");
+    static readonly Guid MaximumState = new("bc5038f7-23e0-4960-96da-33abaf5935ec");
     static readonly Guid Frequency = new("75b0ae3f-bce0-45a7-8c89-c9611c25e100");
     [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(nint root, out nint scheme);
     [DllImport("kernel32.dll")] static extern nint LocalFree(nint memory);
@@ -29,33 +30,42 @@ internal static class CpuTuning
 
     internal static void Discover(List<HardwareKnob> knobs, Dictionary<string,string> reasons)
     {
-        try
+        Probe("cpuCore", Frequency);
+        Probe("cpuMax", MaximumState);
+        void Probe(string id, Guid setting)
         {
-            var scheme = Active();
-            var power = SystemInformation.PowerStatus.PowerLineStatus;
-            if (power == PowerLineStatus.Unknown) throw new InvalidOperationException("Неизвестен источник питания.");
-            bool ac = power == PowerLineStatus.Online;
-            int Read()
+            try
             {
-                uint value;
-                Check(ac ? PowerReadACValueIndex(0,scheme,Processor,Frequency,out value)
-                         : PowerReadDCValueIndex(0,scheme,Processor,Frequency,out value));
-                return checked((int)value);
+                bool percent = setting == MaximumState;
+                var scheme = Active();
+                var power = SystemInformation.PowerStatus.PowerLineStatus;
+                if (power == PowerLineStatus.Unknown) throw new InvalidOperationException("Неизвестен источник питания.");
+                bool ac = power == PowerLineStatus.Online;
+                int Read()
+                {
+                    uint value;
+                    Check(ac ? PowerReadACValueIndex(0,scheme,Processor,setting,out value)
+                             : PowerReadDCValueIndex(0,scheme,Processor,setting,out value));
+                    return checked((int)value);
+                }
+                int start = Read();
+                void Set(int n)
+                {
+                    if (n != start && (Active()!=scheme || SystemInformation.PowerStatus.PowerLineStatus != power))
+                        throw new InvalidOperationException("Сменился план или источник питания. Перезапустите Pulse.");
+                    if (percent && (n < 0 || n > 100)) throw new InvalidOperationException("Недопустимый процент.");
+                    if (!percent && n != start && (n is < 0 or > 6500 || n is > 0 and < 100))
+                        throw new InvalidOperationException("Укажите 0 (авто) или от 100 до 6500 МГц.");
+                    Check(ac ? PowerWriteACValueIndex(0,scheme,Processor,setting,(uint)n)
+                             : PowerWriteDCValueIndex(0,scheme,Processor,setting,(uint)n));
+                    if (Active() == scheme) Check(PowerSetActiveScheme(0,scheme));
+                }
+                knobs.Add(new(id,percent ? "Макс. состояние ЦП" : "Лимит частоты ЦП",percent ? "%" : "МГц",
+                    0,percent ? 100 : Math.Max(6500,start), !percent && start%100 == 0 ? 100 : 1,
+                    ac ? "План Windows · от сети" : "План Windows · от батареи", Read,Set,()=>Set(start),
+                    Context:scheme.ToString("D"), Available:()=>Active()==scheme && SystemInformation.PowerStatus.PowerLineStatus==power));
             }
-            int start = Read();
-            void Set(int n)
-            {
-                if (n != start && (Active()!=scheme || SystemInformation.PowerStatus.PowerLineStatus != power))
-                    throw new InvalidOperationException("Сменился план или источник питания. Перезапустите Pulse.");
-                if (n != start && (n is < 0 or > 6500 || n is > 0 and < 100))
-                    throw new InvalidOperationException("Укажите 0 (авто) или от 100 до 6500 МГц.");
-                Check(ac ? PowerWriteACValueIndex(0,scheme,Processor,Frequency,(uint)n)
-                         : PowerWriteDCValueIndex(0,scheme,Processor,Frequency,(uint)n));
-                if (Active() == scheme) Check(PowerSetActiveScheme(0,scheme));
-            }
-            knobs.Add(new("cpuCore","Лимит частоты ЦП","МГц",0,Math.Max(6500,start),start%100 == 0 ? 100 : 1,
-                ac ? "План Windows · от сети" : "План Windows · от батареи", Read,Set,()=>Set(start)));
+            catch (Exception ex) { reasons[id] = "План Windows — " + ex.Message; }
         }
-        catch (Exception ex) { reasons["cpuCore"] = "План Windows — " + ex.Message; }
     }
 }

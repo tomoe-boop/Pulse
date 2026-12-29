@@ -3,6 +3,7 @@ const tuning=(()=>{
  const schema=window.tuningFields;
  const devices={gpu:'Видеокарта',cpu:'Процессор (CPU)',ram:'Оперативная память (ОЗУ)'};
  const defaults=Object.fromEntries(schema.map(f=>[f.id,f.initial]));
+ let saved={};
  let fields=[],applied={},draft={},busy=false,active=false;
  const state=$('profileState'),apply=$('applyTuning'),reset=$('resetTuning');
  const scale=f=>f.unit==='В'?1000:1;
@@ -10,7 +11,7 @@ const tuning=(()=>{
    fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
  const position=(f,n)=>100*(n-f.min)/(f.max-f.min)+'%';
  function slider(f){
-  const symbol={'%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
+  const symbol=f.id==='cpuMax'?'cpu':{'Вт':'bolt','%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
   if(f.disabled)return `<div class="tuneField unavailable">
     <div class="row"><label>${icon(symbol)}${esc(f.label)}</label><output id="${f.id}Value">—</output></div>
     <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span></div>`;
@@ -73,11 +74,18 @@ const tuning=(()=>{
   for(const f of fields)$(f.id).disabled=busy;
   reset.disabled=busy||!(dirty()||active);
   apply.disabled=busy||!dirty();
+  $('loadSaved').disabled=busy||dirty()||active||!Object.keys(saved).length;
+  $('verifyProfile').disabled=busy||dirty()||!(active||Object.keys(saved).length);
   $('adminTuning').disabled=busy||dirty();
   apply.setAttribute('aria-busy',String(busy));
  }
  function receive(payload){
   busy=false;
+  saved=payload.saved||{};
+  $('hardwareProfile').hidden=false;
+  $('machineName').textContent=payload.machine||'Текущий компьютер';
+  const summary=payload.controls.filter(c=>c.id in saved).map(c=>c.label+' '+display(c,saved[c.id]));
+  $('savedInfo').textContent=[payload.profile,...summary].filter(Boolean).join(' · ');
   active=payload.controls.some(c=>c.active);
   const rows=schema.map(f=>{
    const option=payload.controls.find(c=>c.id===f.id);
@@ -92,13 +100,21 @@ const tuning=(()=>{
   const ready=fields.length?'Доступно '+fields.length+' из '+schema.length:'Нет доступных регуляторов';
   status(!payload.success?'Проверьте настройки':active?'Настройки активны':ready,
    !payload.success?'error':active?'saved':'normal',payload.message||ready);
-  $('tuningHint').textContent='Лимит ЦП задаётся планом Windows. Сброс вернёт исходные значения. При выходе Pulse попробует отменить изменения.';
+  $('tuningHint').textContent='После проверки Pulse сохранит профиль. Сброс вернёт настройки начала сеанса. При выходе Pulse попробует отменить изменения.';
+  if(payload.message&&page==='tuning')$('profileFeedback').scrollIntoView({block:'nearest'});
  }
  function submit(message){
   busy=true;
-  status('Ждём подтверждения…','normal');
+  status(message==='tuning-verify'?'Сверяем настройки…':'Ждём подтверждения…','normal');
   try{send(message)}catch{busy=false;status('Ошибка связи','error')}
  }
+ $('loadSaved').onclick=()=>{
+  draft={...applied,...saved};
+  for(const f of fields)paint(f);
+  status(dirty()?'Профиль загружен':'Значения совпадают',dirty()?'dirty':'normal',
+   dirty()?'Проверьте значения и нажмите «Применить».':'Сохранённые значения уже выбраны.');
+ };
+ $('verifyProfile').onclick=()=>submit('tuning-verify');
  $('adminTuning').onclick=()=>send('elevate');
  apply.onclick=()=>{
   if(busy||!dirty())return;
@@ -159,7 +175,7 @@ const tuning=(()=>{
   const read=(group,kind,...names)=>(data.rows||[]).find(r=>r.group===group&&r.kind===kind&&
    (group!=='gpu'||r.device===data.gpuName)&&names.includes(r.name)&&valid(r.value))?.value;
   const actual={
-   gpuCore:data.gpuClock, gpuTempLimit:data.gpuTemp, cpuCore:data.cpuClock,
+   gpuPowerLimit:data.gpuPower, gpuCore:data.gpuClock, gpuTempLimit:data.gpuTemp, cpuCore:data.cpuClock,
    gpuFan:read('gpu','Control','GPU Fan','GPU Fan #1','GPU Fan 1'), gpuMemory:read('gpu','Clock','GPU Memory','GPU Memory Clock'),
    gpuVoltage:read('gpu','Voltage','GPU Core','GPU Voltage'),
    cpuFan:read('board','Control','CPU Fan','CPU FAN','CPU_FAN'),

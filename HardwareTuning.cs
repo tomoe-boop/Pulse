@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Pulse;
 
 internal sealed record HardwareKnob(string Id, string Label, string Unit, int Min, int Max, int Step,
-    string Source, Func<int> Read, Action<int> Write, Action Restore, bool Fan = false)
+    string Source, Func<int> Read, Action<int> Write, Action Restore, bool Fan = false, string Context = "", Func<bool>? Available = null)
 {
     internal bool Accepts(int n) => n >= Min && n <= Max && Step > 0 && ((long)n - Min) % Step == 0;
 }
@@ -15,7 +15,8 @@ internal sealed record TuningOption(string id, string label, string unit, int mi
         unit == "В" ? $"{n / 1000m:0.000} В" : $"{n} {unit}";
 }
 internal sealed record TuningState(TuningOption[] controls, Dictionary<string,string> reasons,
-    string message, bool success, bool canElevate = false)
+    string message, bool success, bool canElevate = false,
+    Dictionary<string,int>? saved = null, string profile = "", string machine = "")
 {
     public string type => "tuning-state";
     internal bool Active => controls.Any(c => c.active);
@@ -45,11 +46,15 @@ internal sealed class HardwareTuning
     readonly HashSet<string> active = [], uncertain = [];
     readonly Dictionary<string,string> reasons;
     readonly Func<string,bool> fanSafe;
+    readonly ProfileStore? store;
+    readonly string machine;
     internal bool HasFans => active.Any(id => knobs[id].Fan);
     internal bool Active => active.Count != 0;
 
-    internal HardwareTuning(IEnumerable<HardwareKnob> available, Dictionary<string,string> reasons, Func<string,bool> fanSafe)
+    internal HardwareTuning(IEnumerable<HardwareKnob> available, Dictionary<string,string> reasons, Func<string,bool> fanSafe, ProfileStore? store = null, string machine = "")
     {
+        this.store = store;
+        this.machine = machine;
         this.reasons = reasons;
         this.fanSafe = fanSafe;
         foreach (var k in available)
@@ -65,6 +70,7 @@ internal sealed class HardwareTuning
             }
             catch (Exception ex) { reasons[k.Id] = ex.Message; }
         }
+        store?.Load(knobs);
     }
 
     internal static Dictionary<string,int>? Parse(string json)
@@ -73,14 +79,42 @@ internal sealed class HardwareTuning
         try
         {
             var values = JsonSerializer.Deserialize<Dictionary<string,int>>(json, Strict);
-            return values is { Count: > 0 and <= 11 } ? values : null;
+            return values is { Count: > 0 and <= 13 } ? values : null;
         }
         catch (JsonException) { return null; }
     }
 
     internal TuningState State(string message = "", bool success = true) => new(
         knobs.Values.Select(k => new TuningOption(k.Id,k.Label,k.Unit,k.Min,k.Max,k.Step,k.Source,
-            current[k.Id],active.Contains(k.Id),k.Fan,uncertain.Contains(k.Id))).ToArray(), new(reasons), message, success);
+            current[k.Id],active.Contains(k.Id),k.Fan,uncertain.Contains(k.Id))).ToArray(), new(reasons), message, success,
+            saved: store?.Values, profile: store?.Status ?? "", machine: machine);
+
+    internal TuningState Verify()
+    {
+        List<string> errors = [];
+        var expected = Active ? active.ToDictionary(id=>id,id=>current[id]) : store?.Values;
+        if (expected is not { Count: > 0 }) return State("Нет настроек для сравнения.",false);
+        var options = State().controls;
+        foreach (var (id,n) in expected)
+        {
+            var option = options.FirstOrDefault(x=>x.id==id);
+            if (option == null) { errors.Add("Регулятор недоступен."); continue; }
+            try
+            {
+                if (knobs[id].Available?.Invoke() == false)
+                {
+                    errors.Add(option.label + " — изменился план или источник питания. Перезапустите Pulse.");
+                    continue;
+                }
+                int actual = knobs[id].Read();
+                if (actual != n || uncertain.Contains(id))
+                    errors.Add($"{option.label} — ожидалось {option.Format(n)}, считано {option.Format(actual)}.");
+            }
+            catch (Exception ex) { errors.Add(option.label + " — " + ex.Message); }
+        }
+        return errors.Count == 0 ? State($"Проверено настроек: {expected.Count}. Все значения совпадают.")
+            : State(string.Join(" ",errors),false);
+    }
 
     void Set(HardwareKnob k, int value)
     {
@@ -110,6 +144,8 @@ internal sealed class HardwareTuning
             {
                 var k = knobs[id];
                 label = k.Label;
+                if (k.Available?.Invoke() == false)
+                    throw new InvalidOperationException("Сменился план или источник питания. Перезапустите Pulse.");
                 if (current[id] == value) continue;
                 if (k.Fan && value != original[id] && !fanSafe(id))
                     throw new InvalidOperationException("Высокая температура или нет показаний датчика.");
@@ -118,12 +154,18 @@ internal sealed class HardwareTuning
                 changes.Push((k,current[id]));
                 Set(k,value);
             }
-            foreach (var (k,_) in changes)
+            foreach (var id in active.Union(request.Keys))
             {
+                var k = knobs[id];
                 label = k.Label;
-                if (k.Read() != current[k.Id]) throw new InvalidOperationException("Драйвер изменил настройку.");
+                if (k.Available?.Invoke() == false || k.Read() != current[k.Id]) throw new InvalidOperationException("Драйвер изменил настройку.");
             }
-            return State(changes.Count == 0 ? "Изменений нет." : $"Подтверждено настроек: {changes.Count}. Проверены значения в драйвере или Windows.");
+            if (changes.Count == 0) return State("Изменений нет.");
+            string confirmed = $"Подтверждено настроек: {changes.Count}.";
+            if (store == null || !Active) return State(confirmed);
+            var values = active.ToDictionary(id=>id,id=>current[id]);
+            return store.Save(knobs,values) ? State(confirmed + " Профиль сохранён.")
+                : State(confirmed + " Настройки применены, но сохранить профиль не удалось.",false);
         }
         catch (Exception ex)
         {
@@ -156,6 +198,7 @@ internal sealed class HardwareTuning
                 {
                     active.Remove(id);
                     knobs.Remove(id);
+                    store?.Load(knobs);
                     reasons[id] = "Изменено вне Pulse. Перезапустите приложение.";
                     errors.Add(k.Label + " изменена вне Pulse, пропускаем. Перезапустите Pulse.");
                     continue;

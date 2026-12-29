@@ -146,6 +146,7 @@ sealed class Dashboard : Form
                     case "elevate": BeginInvoke(() => Restart(true)); break;
                     case "resume": paused = false; break;
                     case "clean-memory": BeginInvoke(async () => await CleanMemoryAsync(false)); break;
+                    case "tuning-verify": BeginInvoke(() => RequestTuning("verify")); break;
                     case "tuning-reset": BeginInvoke(() => RequestTuning("reset")); break;
                     case string command when command.StartsWith("tuning:", StringComparison.Ordinal):
                         BeginInvoke(() => RequestTuning(command.Length <= TuningProfile.MaxLength + 7 ? command[7..] : ""));
@@ -330,6 +331,13 @@ sealed class Dashboard : Form
     {
         if (exiting || pending || tuningState == null) return;
         var state = tuningState;
+        if (command == "verify")
+        {
+            pending = true;
+            Interlocked.Exchange(ref requested,command);
+            if (wake.CurrentCount == 0) wake.Release();
+            return;
+        }
         var prompt = state.Describe(command);
         if (prompt == null)
         {
@@ -356,7 +364,7 @@ sealed class Dashboard : Form
             return;
         }
         Interlocked.Exchange(ref requested,command);
-        wake.Release();
+        if (wake.CurrentCount == 0) wake.Release();
     }
 
     async Task Poll()
@@ -392,6 +400,7 @@ sealed class Dashboard : Form
                         if (command == "reset") Publish(tuning.Reset());
                         else if (failed && tuning.HasFans) Publish(tuning.Reset(true));
                         else if (tuning.ProtectFans() is { } alert) Publish(alert);
+                        else if (command == "verify") Publish(tuning.Verify());
                         else if (command != null)
                             Publish(failed ? tuning.State("Ошибка датчиков. Запрос отменён.",false) : tuning.Apply(command));
                     }

@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Installer tests require a disposable GitHub-hosted runner.'
 }
 $setup = (Resolve-Path 'artifacts/Pulse-Setup.exe').Path
-$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.5.0'
+$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.6.0'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Pulse.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'
@@ -83,6 +83,7 @@ foreach ($field in (Get-Content 'ui/tuning.json' -Raw | ConvertFrom-Json)) {
 }
 $tuningData = ConvertTo-Json -InputObject $tuning -Compress
 Set-ItemProperty -Path $preferences -Name TuningProfile -Value $tuningData
+Set-ItemProperty -Path $preferences -Name VerifiedProfile -Value 'test-profile'
 Install-Pulse 0 1
 Install-Pulse 0 1 -UseRegistration
 Install-Pulse 0 0
@@ -129,6 +130,7 @@ Install-Pulse 1 1
 Assert-Pulse (!(Test-Path "$prior\Pulse.exe") -and !(Test-Path "$prior\UninstallPulse.exe")) 'Old binaries left after move'
 Assert-Pulse ((Get-Content $testReport) -eq 'preserve this') 'Moving Pulse damaged the original report'
 Assert-Pulse ((Get-ItemProperty $preferences).Preferences -eq $prefData) 'Update, repair or move reset preferences'
+Assert-Pulse ((Get-ItemProperty $preferences).VerifiedProfile -eq 'test-profile') 'Lost saved profile'
 Assert-Pulse ((Get-ItemProperty $preferences).TuningProfile -eq $tuningData) 'Update, repair or move reset tuning profile'
 Write-Host 'Custom folder reuse, conflict handling, registration repair and relocation OK.'
 

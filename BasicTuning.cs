@@ -92,7 +92,24 @@ sealed partial class BasicView
             if (last?.Active == true) RequestTuning?.Invoke("reset");
             else if (last != null) SetTuning(last with {message = "Черновик сброшен."});
         });
-        save.Enabled = reset.Enabled = false;
+        var load = ActionButton(actions, "Загрузить профиль", (_,_) =>
+        {
+            if (last?.saved == null || draft.Count != 0) return;
+            foreach (var (id,n) in last.saved)
+            {
+                var o = options[id];
+                sliders[id].Value = (n-o.min)/o.step;
+            }
+            result.Text = draft.Count == 0 ? "Значения совпадают." : "Проверьте профиль и нажмите «Применить».";
+        });
+        var verify = ActionButton(actions, "Проверить", (_,_) => RequestTuning?.Invoke("verify"));
+        foreach (var bar in sliders.Values) bar.ValueChanged += (_,_) =>
+        {
+            if (loading) return;
+            load.Enabled = draft.Count == 0 && last?.saved?.Count > 0 && !last.Active;
+            verify.Enabled = draft.Count == 0 && (last?.Active == true || last?.saved?.Count > 0);
+        };
+        load.Enabled = verify.Enabled = save.Enabled = reset.Enabled = false;
         SetTuning = state =>
         {
             loading = true;
@@ -101,7 +118,10 @@ sealed partial class BasicView
             draft.Clear();
             save.Enabled = false;
             reset.Enabled = state.Active;
-            note.Text = "Настройки действуют до выхода. Сброс возвращает исходные значения.";
+            load.Enabled = state.saved?.Count > 0 && !state.Active;
+            verify.Enabled = state.Active || load.Enabled;
+            note.Text = state.machine + "\n" + state.profile +
+                "\nСброс возвращает настройки начала сеанса. Для изменений в BIOS / UEFI нужна перезагрузка ПК.";
             result.Text = state.message;
             foreach (var f in TuningProfile.Fields)
             {
@@ -145,8 +165,8 @@ sealed partial class BasicView
             titles["ram"].ForeColor = Rgb(palette.Ram);
             save.BackColor = Rgb(palette.Accent);
             save.ForeColor = Rgb(palette.Background);
-            reset.BackColor = Rgb(palette.Surface);
-            reset.ForeColor = Rgb(palette.Text);
+            load.BackColor = verify.BackColor = reset.BackColor = Rgb(palette.Surface);
+            load.ForeColor = verify.ForeColor = reset.ForeColor = Rgb(palette.Text);
         };
         return pane;
     }

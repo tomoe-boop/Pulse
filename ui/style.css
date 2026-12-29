@@ -387,7 +387,7 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
  #tuning{--row:78px;--hero:103px}
  #tuningCards{grid-template-columns:repeat(2,minmax(0,1fr))}
  #tune-gpu{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
- #tune-gpu .tuneDevice,#tune-gpu .tuneField:last-child{grid-column:1/-1}
+ #tune-gpu .tuneDevice{grid-column:1/-1}
  #tune-gpu img{width:33%;object-position:right;right:0}
  .tuningFooter{align-items:stretch;flex-direction:column}.tuningActions{justify-content:flex-end}
  .profileNote p{max-width:none}
@@ -428,3 +428,10 @@ h3{font-size:13px;font-weight:650;margin:0 0 12px}
 #tuning .tuneField>.row{gap:5px}
 #profileFeedback{overflow-wrap:anywhere}
 #adminTuning{display:inline-flex;font-size:12px;margin-left:10px;color:var(--cpu)}
+#hardwareProfile{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;border:1px solid var(--border);background:var(--card);border-radius:16px;padding:16px var(--pad);margin-bottom:var(--gap)}
+.profileIdentity{display:grid;flex:1 1 340px;gap:5px;min-width:0;overflow-wrap:anywhere;font-size:14px}
+#savedInfo,#restartHint{font-size:12px;color:var(--muted);line-height:1.55}
+#restartHint{display:flex;align-items:center;gap:8px;flex-basis:100%}
+#restartHint i{color:var(--demo)}
+.profileButtons{display:flex;gap:8px;flex-wrap:wrap}
+.profileButtons button{font-size:13px}

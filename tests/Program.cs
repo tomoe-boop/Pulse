@@ -103,7 +103,7 @@ Check(!MemoryCleaner.CleanAsync().GetAwaiter().GetResult().Success, "Non-Windows
 Console.WriteLine("Memory cleanup checks passed");
 
 var fields = TuningProfile.Fields;
-Check(fields.Count(f => f.Group == "gpu") == 5 && fields.Count(f => f.Group == "cpu") == 3 &&
+Check(fields.Count(f => f.Group == "gpu") == 6 && fields.Count(f => f.Group == "cpu") == 4 &&
     fields.Count(f => f.Group == "ram") == 3, "Tuning controls per device");
 Check(fields.Single(f => f.Unit == "°C").Id == "gpuTempLimit", "Only the GPU has a temperature limit");
 Check(fields.Count(f => f.Unit == "В") == 3, "Voltage on every device");
@@ -141,7 +141,24 @@ safe = false;
 Check(tuning.ProtectFans() is {success:false} && pwm==49 && !tuning.HasFans,"Restore automatic fan control");
 Check(!tuning.Apply("""{"gpuFan":75}""").success && pwm==49,"No manual fan without thermal readings");
 safe = true;
-Console.WriteLine("Hardware tuning checks passed");
+string? disk = null;
+int powerLimit = 160;
+HardwareTuning Session(string pc, int max=200) => new([
+    new("gpuPowerLimit","Мощность","Вт",100,max,1,"mock",()=>powerLimit,n=>powerLimit=n,()=>powerLimit=160)
+],new(),_=>true,new ProfileStore(pc,()=>disk,j=>disk=j),pc);
+var first = Session("GPU A");
+Check(first.Apply("""{"gpuPowerLimit":150}""").success && first.Verify().success && disk!=null,"Store verified settings");
+Check(first.Reset().success && powerLimit==160,"Restore before exiting");
+var next = Session("GPU A");
+Check(next.State().saved?["gpuPowerLimit"]==150 && !next.Active && powerLimit==160,"Load without writing");
+Check(!next.Verify().success && powerLimit==160,"Report difference without writing");
+Check(Session("GPU B").State().saved?.Count==0 && Session("GPU A",180).State().saved?.Count==0,"Reject changed hardware and bounds");
+Check(next.Apply(JsonSerializer.Serialize(next.State().saved)).success && powerLimit==150,"Reapply after confirmation");
+powerLimit=165;
+Check(!next.Verify().success && !next.Reset().success && powerLimit==165,"Preserve third-party changes");
+disk = "{";
+Check(Session("GPU A").State().saved?.Count==0,"Ignore damaged profile");
+Console.WriteLine("Hardware tuning and profile checks passed");
 #if WINDOWS
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
     Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted")
@@ -159,7 +176,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         void Press(string title) => controls.OfType<Button>().Single(b => b.Text == title).PerformClick();
         Press("Разгон");
         var sliders = controls.OfType<TrackBar>().ToArray();
-        Check(sliders.Length == 11 && sliders.All(s => s.Visible), "Basic mode tuning sliders");
+        Check(sliders.Length == 13 && sliders.All(s => s.Visible), "Basic mode tuning sliders");
         var fan = sliders.Single(s => s.AccessibleName == "Видеокарта · Скорость кулеров");
         fan.Value = fan.Maximum;
         Press("Обзор");

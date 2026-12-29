@@ -19,7 +19,7 @@ with sync_playwright() as pw:
     defaults={f['id']:f['initial'] for f in fields}
     p.click('[data-page=tuning]')
     assert p.inner_text('#title')=='Разгон'
-    for k,count in [('gpu',5),('cpu',3),('ram',3)]:
+    for k,count in [('gpu',6),('cpu',4),('ram',3)]:
         assert p.locator('#tune-'+k+' input[type=range]').count()==count
     assert p.locator('#tuning label').filter(has_text='Лимит температуры').count()==1
     assert p.locator('#tune-gpu #gpuTempLimit').count()==1
@@ -100,12 +100,12 @@ with sync_playwright() as pw:
     assert p.inner_text('#cpuTuningModel').startswith('<script>')
     assert p.inner_text('#cpuTuningTemp')=='—'
     assert p.is_disabled('#applyTuning') and not p.locator('#cpuVoltage').count()
-    def provide(settings=None,success=True):
+    def provide(settings=None,success=True,saved=None):
         settings=settings or {}
         supported=[dict(f,current=settings.get(f['id'],f['initial']),active=f['id'] in settings,
             source='driver') for f in fields if f['id'] in ('gpuTempLimit','ramFan','gpuMemory','gpuCore')]
         supported[0].update(label='Смещение ядра',min=-150,max=250,step=5,current=0)
-        p.evaluate('s=>postSample(s)',dict(type='tuning-state',controls=supported,
+        p.evaluate('s=>postSample(s)',dict(type='tuning-state',controls=supported,machine='Ryzen 5 5600 · MSI B550',saved=saved,
             reasons={'cpuVoltage':'BIOS / UEFI'},message='' if success else 'Ошибка записи',success=success))
     provide()
     assert p.locator('#tuning input[type=range]').count()==4
@@ -141,6 +141,16 @@ with sync_playwright() as pw:
     assert p.evaluate("messages.at(-1)")=='tuning-reset'
     provide()
     assert not p.locator('#gpuTempLimitReading.limitReached').count()
+    provide(saved={'gpuTempLimit':65})
+    assert 'MSI B550' in p.inner_text('#machineName') and 'перезагрузка' in p.inner_text('#restartHint')
+    assert p.input_value('#gpuTempLimit')=='80' and p.is_disabled('#applyTuning')
+    p.click('#loadSaved')
+    assert p.input_value('#gpuTempLimit')=='65' and p.is_enabled('#applyTuning')
+    assert p.is_disabled('#verifyProfile') and p.evaluate("messages.at(-1)")=='tuning-reset'
+    p.click('#resetTuning')
+    p.click('#verifyProfile')
+    assert p.evaluate("messages.at(-1)")=='tuning-verify'
+    provide()
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
     p.evaluate('''postSample({cpuName:'CPU',gpuName:'GeForce',gpuTemp:50,ramTemp:null,cpuTemp:null,

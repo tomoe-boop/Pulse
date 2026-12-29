@@ -4,9 +4,11 @@
   {"id":"gpuMemory",  "group":"gpu","label":"Частота памяти",   "unit":"МГц","min":500, "max":4000,"step":25, "initial":1750},
   {"id":"gpuVoltage", "group":"gpu","label":"Напряжение",       "unit":"В",  "min":600, "max":1200,"step":5,  "initial":950},
   {"id":"gpuTempLimit","group":"gpu","label":"Лимит температуры","unit":"°C", "min":60,  "max":90,  "step":1,  "initial":80},
+  {"id":"gpuPowerLimit","group":"gpu","label":"Лимит мощности","unit":"Вт","min":100,"max":250,"step":1,"initial":175},
   {"id":"cpuFan",     "group":"cpu","label":"Скорость кулера",  "unit":"%",  "min":20,  "max":100, "step":1,  "initial":50},
   {"id":"cpuCore",    "group":"cpu","label":"Рабочая частота",  "unit":"МГц","min":800, "max":6500,"step":25, "initial":3600},
   {"id":"cpuVoltage", "group":"cpu","label":"Напряжение",       "unit":"В",  "min":600, "max":1400,"step":5,  "initial":1100},
+  {"id":"cpuMax","group":"cpu","label":"Макс. состояние ЦП","unit":"%","min":0,"max":100,"step":1,"initial":99},
   {"id":"ramFan",     "group":"ram","label":"Скорость обдува",  "unit":"%",  "min":20,  "max":100, "step":1,  "initial":40},
   {"id":"ramClock",   "group":"ram","label":"Рабочая частота",  "unit":"МГц","min":800, "max":4800,"step":25, "initial":1600},
   {"id":"ramVoltage", "group":"ram","label":"Напряжение",       "unit":"В",  "min":900, "max":1500,"step":5,  "initial":1200}
