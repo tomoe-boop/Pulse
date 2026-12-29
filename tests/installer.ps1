@@ -4,7 +4,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
     throw 'Installer tests require a disposable GitHub-hosted runner.'
 }
 $setup = (Resolve-Path 'artifacts/Pulse-Setup.exe').Path
-$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.8.1'
+$folder = Join-Path $env:RUNNER_TEMP 'Тест Pulse 1.8.2'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseMonitor'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Pulse.lnk'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pulse.lnk'

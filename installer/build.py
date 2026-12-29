@@ -7,7 +7,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parent.parent
-subprocess.run(["dotnet", "build", "installer/Pulse.SetupSupport.csproj", "-c", "Release"],
+subprocess.run(["dotnet", "build", "installer/Pulse.SetupSupport.csproj", "-c", "Release", "-p:RestoreLockedMode=true"],
                cwd=root, check=True)
 version = ET.parse(root / "Pulse.csproj").findtext(".//Version")
 exe = (root / "artifacts/publish/Pulse.exe").read_bytes()

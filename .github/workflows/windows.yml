@@ -14,6 +14,9 @@ jobs:
     if: github.ref == 'refs/heads/dev'
     runs-on: windows-latest
     timeout-minutes: 20
+    outputs:
+      setup: ${{ steps.setup.outputs.artifact-id }}
+      portable: ${{ steps.portable.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -27,11 +30,19 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check locked packages and NuGet advisories
+        shell: pwsh
+        run: |
+          foreach ($project in 'Pulse.csproj','installer/Pulse.SetupSupport.csproj') {
+            dotnet restore $project --locked-mode -p:NuGetAuditMode=all '-warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904'
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
       - name: Test sensors, memory cleanup, preferences and tuning profile
         run: dotnet run --project tests/Temperatures.Tests.csproj -c Release
 
       - name: Publish for Windows x64
-        run: dotnet publish Pulse.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish
+        run: dotnet publish Pulse.csproj --no-restore -c Release -r win-x64 --self-contained true -o artifacts/publish
 
       - name: Build Russian setup wizard
         shell: pwsh
@@ -89,7 +100,17 @@ jobs:
             }
           }
 
+      - name: Record dependency versions and file checksums
+        run: python installer/report.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-Verification
+          path: artifacts/verification/
+          if-no-files-found: error
+
       - name: Upload Pulse Setup
+        id: setup
         uses: actions/upload-artifact@v4
         with:
           name: Pulse-Setup-Windows-x64
@@ -98,9 +119,54 @@ jobs:
           retention-days: 14
 
       - name: Upload Windows build
+        id: portable
         uses: actions/upload-artifact@v4
         with:
           name: Pulse-Windows-x64
           path: artifacts/standalone/Pulse.exe
           if-no-files-found: error
           retention-days: 14
+
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 15
+    steps:
+      - name: Retrieve exact GitHub ZIPs and verify their digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SETUP: ${{ needs.build.outputs.setup }}
+          APP: ${{ needs.build.outputs.portable }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          mkdir packages
+          fetch() {
+            local api="repos/$GITHUB_REPOSITORY/actions/artifacts/$1"
+            local file="packages/$2.zip"
+            local sha
+            sha=$(gh api "$api" --jq .digest)
+            gh api "$api/zip" > "$file"
+            echo "${sha#sha256:}  $file" | sha256sum --check
+            unzip -t "$file"
+          }
+          fetch "$SETUP" setup
+          fetch "$APP" portable
+          # One-time check of the reported 1.8.1 release, before it expires.
+          if [[ "$BEFORE" == d7a96fc736f5ddca190942b5bc8a8eb83f15dabf ]]; then
+            fetch 18144121470 previous
+            echo "2159b859c5f4a2b83c08844862c3ff576a7935d3dd0618b649aced525082b066  packages/previous.zip" | sha256sum --check
+          fi
+          sha256sum packages/*.zip | tee archives.txt
+      - name: Scan packages offline with ClamAV
+        run: |
+          docker pull clamav/clamav:stable
+          docker run --rm --network none -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --max-filesize=200M --max-scansize=700M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pulse-Scan
+          path: |
+            archives.txt
+            scan.txt
