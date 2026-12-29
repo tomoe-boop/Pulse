@@ -10,7 +10,7 @@
 <script>/*PREFS*/</script>
 <header><div class="wrap bar">
 <div class="brand"><svg viewBox="0 0 46 36" fill="none" stroke="currentColor" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19H12L18 4L26 32L33 13L36 19H43"/></svg>Pulse</div>
-<nav aria-label="Разделы"><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="tuning"><i data-i="gauge"></i>Разгон</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
+<nav aria-label="Разделы"><button class="active" data-page="home"><i data-i="grid"></i>Обзор</button><button data-page="sensors"><i data-i="wave"></i>Датчики</button><button data-page="tuning"><i data-i="gauge"></i>Разгон</button><button data-page="stress"><i data-i="stress"></i>Стресс-тест</button><button data-page="system"><i data-i="pc"></i>Система</button></nav>
 <div class="tools"><span id="status">Подключение</span><button class="square" id="pause" aria-label="Приостановить" disabled><i data-i="pause"></i></button><button class="square" id="settings" title="Настройки" aria-label="Настройки"><i data-i="gear"></i></button></div>
 </div></header>
 <main class="wrap">
@@ -61,6 +61,45 @@
 <button class="primary" id="applyTuning"><i data-i="check"></i>Применить</button></div>
 </div>
 </section>
+<section id="stress" hidden>
+ <div id="workloads" role="group" aria-label="Режим нагрузки"></div>
+ <div class="testGrid">
+  <article class="stage">
+   <div id="viewport">
+    <img alt="" id="poster">
+    <div id="renderTarget"></div>
+    <div class="testHud"><span id="phase">Предпросмотр</span><span id="speed" title="Число завершённых рендеров в секунду">WebGL 2</span></div>
+    <div class="testStrip">
+     <div class="row"><b id="sceneTitle"></b><span id="elapsed"></span></div>
+     <div class="track"><div id="progressBar"></div></div>
+    </div>
+   </div>
+   <div class="testControls">
+    <label>Длительность<select id="seconds"><option value="30">30 сек</option><option value="60" selected>1 мин</option><option value="120">2 мин</option><option value="300">5 мин</option></select></label>
+    <label>Разрешение<select id="resolution"><option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option><option value="2560">2560 × 1440</option></select></label>
+    <button class="primary" id="startTest"><i data-i="play"></i>Запустить тест</button>
+    <span id="compactSensors"></span>
+    <button class="primary" id="stopTest" hidden><i data-i="stop"></i>Остановить</button>
+   </div>
+   <p role="status" id="testNote"></p>
+  </article>
+  <article class="telemetry">
+   <div class="testDevice"><h2><i data-i="gpu"></i>Видеокарта</h2><div id="testGpu"></div><div id="testArt"></div></div>
+   <div id="testStats"></div>
+   <div class="row traceKey"><span>Нагрузка</span><span>Температура</span></div>
+   <svg id="testTrace" viewBox="0 0 340 66" preserveAspectRatio="none" aria-label="Показания за последнюю минуту"></svg>
+   <div class="testLimits"><i data-i="temp"></i><span id="gpuLimit"></span></div>
+  </article>
+ </div>
+</section>
+<dialog id="testConfirm" aria-labelledby="confirmTitle">
+ <div class="row"><h2 id="confirmTitle"><i data-i="stress"></i>Запустить нагрузку?</h2></div>
+ <b id="testSummary"></b>
+ <p>Сохраните работу. Нагрузка может вызвать нагрев или сбой нестабильной системы. Проверьте охлаждение и не оставляйте ПК без присмотра.</p>
+ <p>Тест остановится по Esc, при сворачивании, выходе из вкладки, перегреве или потере данных о температуре.</p>
+ <div class="buttons"><button class="outlined" id="cancelTest" autofocus>Отмена</button><button class="primary" id="confirmTest">Запустить</button></div>
+</dialog>
+
 <section id="system" hidden><div class="systemgrid">
 <article><h2><i data-i="pc"></i>Конфигурация</h2><div id="info"></div></article>
 <div><article><h2><i data-i="drive"></i>Накопители</h2><div id="disks"></div></article>
@@ -81,7 +120,7 @@
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
 <p id="prefMessage" role="status">Настройки сохраняются автоматически.</p>
-<p id="about">Pulse 1.9.1 · LibreHardwareMonitor</p>
+<p id="about">Pulse 1.10.0 · LibreHardwareMonitor</p>
 <div id="removal" hidden>
 <button id="uninstall" class="outlined"><i data-i="trash"></i>Удалить Pulse с ПК</button>
 <p>Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.</p>

@@ -17,13 +17,14 @@
    add(g,d,'Температура','Temperature',a);add(g,d,'Нагрузка','Load',l);add(g,d,'Частота','Clock',c);add(g,d,'Мощность','Power',p)
   }
   for(let i=1;i<=8;i++)add('cpu',cpuName,'Ядро '+i,'Temperature',cpuTemp-2+round(3*sin(t*.31+i)));
-  add('gpu',gpuName,'Вентилятор','Fan',round(1000+gpuLoad*12));
+  const gpuFanRpm=round(1000+gpuLoad*12),hotspot=gpuTemp+9;
+  add('gpu',gpuName,'Вентилятор','Fan',gpuFanRpm);
   add('ram',ramName,'Занято','Data',used);add('ram',ramName,'Нагрузка','Load',ramLoad);
   for(let i=0;i<2;i++)add('ram',ramName,'DIMM '+(i+1),'Temperature',ramTemp-i);
   add('disk','NVMe SSD','Температура','Temperature',41+round(2*sin(t*.1)));
   add('board','Материнская плата','Вентилятор процессора','Fan',round(930+cpuLoad*7));
   add('net','Ethernet','Приём','Mbps',down);add('net','Ethernet','Отправка','Mbps',up);
-  return {cpuName,gpuName,ramName,cpuTemp,gpuTemp,ramTemp,cpuLoad,gpuLoad,ramLoad,cpuClock,gpuClock,cpuPower,gpuPower,total:32,used,down,up,rows,uptime:11524+t,
+  return {cpuName,gpuName,ramName,cpuTemp,gpuTemp,ramTemp,cpuLoad,gpuLoad,ramLoad,cpuClock,gpuClock,cpuPower,gpuPower,gpuFanRpm,hotspot,total:32,used,down,up,rows,uptime:11524+t,
   volumes:[{name:'C:',used:284,total:476},{name:'D:',used:412,total:953}],
   info:{'Компьютер':'PULSE-DEMO','Операционная система':'Windows 11 Pro','Ядра / потоки':'8 / 16','Материнская плата':'B650 GAMING X AX','Модули памяти':'2','Драйвер PawnIO':'Деморежим'}};
  }

@@ -70,6 +70,9 @@ jobs:
       - name: Test the UI
         run: python test_ui.py
 
+      - name: Test WebGL shaders and stress-test safeguards with SwiftShader
+        run: python tests/stress.py
+
       - name: Check standalone Windows startup
         shell: pwsh
         run: |

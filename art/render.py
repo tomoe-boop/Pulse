@@ -50,20 +50,23 @@ def save(name):
  sc=b.context.scene
  sc.render.image_settings.file_format='WEBP';sc.render.image_settings.color_mode='RGBA';sc.render.image_settings.quality=93
  sc.render.filepath=os.path.join(out,name+'.webp');b.ops.render.render(write_still=True)
-setup((5,-8,7.0),5,(1,.135,.009))
-for i in range(18):
- for j in range(2):
-  p=(i-8.5)*.177;v=1.5-j*.2
-  for x,y in [(p,-v),(v,p)]:
-   box(x,y,-.365,.068,.068,.26,gold,.009)
-for z,w,h,m in [(-.24,3.32,.095,blk),(-.17,3.3,.04,trim),(-.106,3.33,.092,iron),(-.035,3.08,.056,led),(.021,2.95,.072,blk),(.099,2.79,.12,steel),(.226,2.63,.18,alu)]:
- box(0,0,z,w,w,h,m,.047)
-for i in range(15):
- for x,y in [((i-7)*.18,-1.59),(1.59,(i-7)*.18)]:
-  box(x,y,-.046,.072,.062,.03,gold,.004)
-label('CPU',0,0,.319,.62,iron)
-for i in range(3): box(-.84,-.74-.09*i,.321,.45-.1*i,.028,.009,steel,.002)
-save('cpu')
+import sys
+rotors='--rotors' in sys.argv
+if not rotors:
+ setup((5,-8,7.0),5,(1,.135,.009))
+ for i in range(18):
+  for j in range(2):
+   p=(i-8.5)*.177;v=1.5-j*.2
+   for x,y in [(p,-v),(v,p)]:
+    box(x,y,-.365,.068,.068,.26,gold,.009)
+ for z,w,h,m in [(-.24,3.32,.095,blk),(-.17,3.3,.04,trim),(-.106,3.33,.092,iron),(-.035,3.08,.056,led),(.021,2.95,.072,blk),(.099,2.79,.12,steel),(.226,2.63,.18,alu)]:
+  box(0,0,z,w,w,h,m,.047)
+ for i in range(15):
+  for x,y in [((i-7)*.18,-1.59),(1.59,(i-7)*.18)]:
+   box(x,y,-.046,.072,.062,.03,gold,.004)
+ label('CPU',0,0,.319,.62,iron)
+ for i in range(3): box(-.84,-.74-.09*i,.321,.45-.1*i,.028,.009,steel,.002)
+ save('cpu')
 setup((5,-9,7.4),6.2,(.42,.09,1))
 box(0,0,-.32,5.1,2.19,.1,iron,.04)
 box(-.45,-1.17,-.27,2.7,.3,.061,blk)
@@ -73,6 +76,7 @@ box(-2.59,0,-.06,.08,2.34,.83,alu,.025)
 for i in range(3): box(-2.64,-.71+i*.65,-.08,.08,.51,.22,blk)
 box(0,0,.105,5.09,2.13,.098,led,.043)
 box(0,0,.245,5.21,2.23,.27,iron,.118)
+blades=[]
 for x in [-1.25,1.25]:
  for r,m,h in [(1.072,steel,.397),(1.045,blk,.42),(.947,trim,.424),(.926,blk,.433)]:
   disk(x,0,h,r,.03,m)
@@ -86,6 +90,7 @@ for x in [-1.25,1.25]:
   mesh=b.data.meshes.new('blade');mesh.from_pydata(verts,[],[(k,k+1,k+9,k+8) for k in range(7)])
   o=b.data.objects.new('fan',mesh);b.context.collection.objects.link(o);o.modifiers.new('depth','SOLIDIFY').thickness=.041
   finish(o,steel,.012)
+  blades.append((o,x))
  disk(x,0,.536,.306,.122,blk);disk(x,0,.602,.255,.024,steel);disk(x,0,.625,.222,.021,iron)
  for i in [-1,0,1]:box(x+i*.078,0,.64,.041,.19,.014,led,.006,-.4)
  for i in [-1,1]:
@@ -93,6 +98,23 @@ for x in [-1.25,1.25]:
 for i in [-1,1]:
  box(0,i*.727,.398,.128,.556,.045,trim,.018,.22*i)
  for j in range(6):box(i*(2.27-.06*j),-1.11,.26,.033,.062,.161,steel)
+if rotors:
+ # One blade pitch forms a seamless loop. Hubs stay fixed to the shroud.
+ from mathutils import Matrix
+ sc=b.context.scene
+ sc.render.resolution_percentage=50
+ sc.cycles.samples=24
+ sc.render.image_settings.file_format='PNG'
+ sc.render.image_settings.color_mode='RGBA'
+ folder=os.path.join(out,'../artifacts/rotors')
+ os.makedirs(folder,exist_ok=True)
+ for i in range(12):
+  for o,x in blades:
+   center=Matrix.Translation((x,0,0))
+   o.matrix_world=center @ Matrix.Rotation(i*2*pi/(11*12),4,'Z') @ center.inverted()
+  sc.render.filepath=os.path.join(folder,str(i)+'.png')
+  b.ops.render.render(write_still=True)
+ sys.exit(0)
 save('gpu')
 setup((-5,-9,7),6.95,(.01,.75,.73))
 for y in [-.84,.84]:

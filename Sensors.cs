@@ -268,6 +268,7 @@ sealed class Sensors : ISensorSource
     }
     public object Read(bool safetyOnly = false)
     {
+        long gpuStamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         thermalSample = Environment.TickCount64;
         temperatures.Clear();
         var rows = new List<Reading>(128);
@@ -341,6 +342,12 @@ sealed class Sensors : ISensorSource
         var gpuLoad = Find(g, "Load", "GPU Core", "D3D 3D", "GPU 3D", "GPU Utilization")
             ?? g.Where(r => r.kind == "Load" && r.name.Contains("3D")).Max(r => r.value);
 
+        // Keep the telemetry source and the 3D adapter unambiguous. Never pair
+        // a second identical card with the first card's temperature readings.
+        bool gpuUnique = gpu != null && hardware.Count(h => Group(h) == "gpu" &&
+            string.Equals(h.Name,gpuName,StringComparison.OrdinalIgnoreCase)) == 1;
+        var gpuFanRpm = g.FirstOrDefault(r=>r.kind=="Fan" && r.value>=0)?.value;
+        var gpuMemoryTemp = Find(g,"Temperature","GPU Memory Junction","GPU Memory","GPU Memory Junction Temperature");
         var gpuClock = Find(g, "Clock", "GPU Core", "GPU Clock");
         var cpuPower = Find(c, "Power", "CPU Package", "Package", "CPU PPT");
         var gpuPower = Find(g, "Power", "GPU Package", "GPU Power", "GPU Board Power", "GPU Total", "GPU Core Power", "GPU Core", "GPU PPT");
@@ -382,7 +389,7 @@ sealed class Sensors : ISensorSource
         rows.Insert(0, new("windows/cpu", "cpu", windows.load != null ? "Windows" : cpuName, "Нагрузка ЦП", "Load", cpuLoad));
         rows.Add(new("windows/down", "net", "Windows", "Приём", "Mbps", down));
         rows.Add(new("windows/up", "net", "Windows", "Отправка", "Mbps", up));
-        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
+        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, gpuId, gpuUnique, gpuStamp, hotspot, gpuFanRpm, gpuMemoryTemp, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
     }
     public void Dispose()
     {

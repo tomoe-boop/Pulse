@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ stress:'M2 12h4l3-9 5 18 3-9h5',stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
  gauge:'M3 19a10 10 0 1 1 18 0H3Zm9-5 5-6M6 13H5m7-7v1m6 6h1',
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/>',
  fan:'<circle cx="12" cy="12" r="2"/><path d="M10 11C3 9 10 1 14 3c3 2-1 4-1 7m0 4c7 2 0 10-4 7-3-2 2-4 2-7m3-3c3-7 10 1 7 4-2 3-4-2-7-2m-4 0c-2 7-10 0-7-4 2-3 4 2 7 2"/>',
@@ -115,9 +116,25 @@ const time=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(i=>String(i).pad
 const pct=n=>Math.min(100,Math.max(0,n||0));
 function status(text,color){$('status').textContent=text;$('status').style.setProperty('--lamp',color)}
 Object.entries(groups).forEach(([k,label])=>$('group').add(new Option(label,k)));
+// Use a single 660x480 coordinate system for the source images and motion layers.
+function hardwareArt(k,cls){
+ const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" href="@@rotors.webp@@"/></svg>`:
+ k==='ram'?[`M96 208L435 102`,`M173 286L512 181`].map((path,i)=>{
+  const id='led-'+cls+i;
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="526" y2="0">
+   <stop stop-color="#ff4c94"/><stop offset=".24" stop-color="#ad59ff"/><stop offset=".46" stop-color="#419dff"/>
+   <stop offset=".66" stop-color="#34ffce"/><stop offset=".85" stop-color="#ffeb50"/><stop offset="1" stop-color="#ff5863"/>
+  </linearGradient></defs><g class="ledStrip" stroke="url(#${id})" fill="none">
+   <path d="${path}" stroke-width="40" opacity=".8" style="filter:blur(16px)"/>
+   <path d="${path}" stroke-width="18"/><path d="${path}" stroke="white" opacity=".54" stroke-width="5"/>
+  </g>`
+ }).join(''):'';
+ return `<svg viewBox="0 0 660 480" aria-hidden="true" class="${cls} hardware ${k}Art">
+  <image class="still" width="660" height="480" href="${art[k]}"/>${extra}</svg>`;
+}
 $('cards').innerHTML=keys.map(k=>`<article id="${k}" class="component" style="--color:var(--${k})">
 <div class="row device"><div class="badge">${icon(k)}</div><div class="identity"><h2>${groups[k]}</h2><div class="model">Определяем устройство…</div></div><button class="mini" data-detail="${k}" aria-label="Датчики · ${groups[k]}" title="Открыть датчики">${icon('right')}</button></div>
-<div class="visual"><img class="art" src="${art[k]}" alt="">
+<div class="visual">${hardwareArt(k,'art')}
 <div class="temp">—</div></div><div class="row load"><span>Нагрузка</span><b>—</b></div>
 <div class="meter"><span></span></div><div class="stats"></div></article>`).join('');
 $('legend').innerHTML=keys.map(k=>`<button data-line="${k}" style="--color:var(--${k})" aria-pressed="true"><span class="dot"></span>${short[k]}<b></b></button>`).join('');
@@ -238,10 +255,12 @@ function table(){
  .map(r=>`<tr><td>${esc(sensorLabel(r))}<small>${esc(r.device)}</small></td>${r.values.map(v=>'<td>'+esc(v)+'</td>').join('')}</tr>`).join('')||'<tr><td colspan="4">Нет доступных показаний</td></tr>';
 }
 /*TUNING_SCRIPT*/
+/*GPU_ENGINE*/
+/*STRESS_SCRIPT*/
 function sensorAccess(){
  const {help,driver}=data;
  const missing=!valid(data.cpuTemp)||!valid(data.ramTemp);
- $('access').hidden=demo||!host||!help||!driver||page==='sensors'||page==='tuning'||(!missing&&page!=='system');
+ $('access').hidden=demo||!host||!help||!driver||page==='sensors'||page==='tuning'||page==='stress'||(!missing&&page!=='system');
  if($('access').hidden)return;
  $('accessTitle').textContent=help.title+' · PawnIO — '+driver.description;
  $('accessHint').textContent=help.hint;
@@ -254,6 +273,7 @@ $('getDriver').onclick=()=>send('pawnio');
 $('restart').onclick=()=>send(data.help?.elevate?'elevate':'restart');
 function update(){
  sensorAccess();
+ if(page==='stress')stress.refresh();
  if(page==='home'){cards();disks();network();draw()}
  if($('memory').open)memoryUsage();
  if(page==='sensors')table();
@@ -282,6 +302,7 @@ function accept(d,t=Date.now(),paint=true){
   $('export').disabled=true;update();return;
  }
  data=d;
+ if(page==='stress')stress.sample();
  let p={t,down:d.down,up:d.up,gap:gap||t-points.at(-1)?.t>rate*2+1500};
  gap=false;
  keys.forEach(k=>{p[k+'Temp']=d[k+'Temp'];p[k+'Load']=d[k+'Load']});
@@ -294,8 +315,10 @@ function accept(d,t=Date.now(),paint=true){
  }
 }
 function navigate(id,group='all'){
- page=id;hover=null;$('title').textContent={home:'Обзор системы',sensors:'Датчики',tuning:'Разгон',system:'Система'}[id];
- $('monitorActions').hidden=$('uptime').hidden=id==='tuning';
+ if(page==='stress'&&id!=='stress'){stress.stop('Вы вышли из теста');send('stress-close')}
+ if(page!=='stress'&&id==='stress')send('stress-open');
+ page=id;hover=null;$('title').textContent={home:'Обзор системы',sensors:'Датчики',tuning:'Разгон',stress:'Стресс-тест',system:'Система'}[id];
+ $('monitorActions').hidden=$('uptime').hidden=id==='tuning'||id==='stress';
  $('profileState').hidden=id!=='tuning';
  all('[data-page]').forEach(btn=>{const on=btn.dataset.page===id;btn.classList.toggle('active',on);btn.setAttribute('aria-current',on?'page':'false');$(btn.dataset.page).hidden=!on});
  if(id==='sensors'){$('group').value=group;$('query').value=''}
@@ -310,6 +333,7 @@ function schedule(){clearInterval(timer);if(demo&&!paused)timer=setInterval(()=>
 $('pause').title='Приостановить';
 $('pause').onclick=()=>{
  paused=!paused;gap=true;
+ if(page==='stress'){stress.stop('Мониторинг приостановлен');stress.refresh()}
  $('pause').innerHTML=icon(paused?'play':'pause');
  $('pause').ariaLabel=$('pause').title=paused?'Продолжить':'Приостановить';
  status(paused?(demo?'Демо · пауза':'Пауза'):(demo?'Деморежим':'Мониторинг'),paused||demo?'var(--demo)':'var(--ok)');
@@ -403,16 +427,18 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.9.1 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.10.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
-  if(payload.type==='background'){background=payload.hidden;renderSnow()}
+  if(payload.type==='background'){background=payload.hidden;renderSnow();root.classList.toggle('background',background);
+   if(background)stress.stop('Окно свёрнуто')}
   else if(payload.type==='memory-clean')cleanResult(payload);
   else if(payload.type==='tuning-state'){
    tuning.receive(payload);
+   if(!payload.success)stress.stop('Проверьте настройки оборудования');
    if(!payload.success&&payload.message&&page!=='tuning')showResult($('toast'),payload);
   }
   else if(payload.type==='preferences-error')$('prefMessage').textContent=payload.message;

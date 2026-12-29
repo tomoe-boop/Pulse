@@ -37,7 +37,7 @@ const tuning=(()=>{
    <div class="tuneDevice"><h2 id="tune-${k}-name">${icon(k)}${name}</h2>
    <div class="model" id="${k}TuningModel"></div>
    <div class="tuneTemp" title="По данным датчиков">${icon('temp')}<b id="${k}TuningTemp">—</b></div>
-   <img alt="" src="${art[k]}"></div>
+   ${hardwareArt(k,'tuneArt')}</div>
    ${rows.filter(f=>f.group===k).map(slider).join('')}
    ${k==='gpu'?'':loadChart(k)}
   </article>`).join('');

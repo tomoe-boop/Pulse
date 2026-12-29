@@ -38,7 +38,7 @@ sealed class Dashboard : CaptionForm
     BasicView? basic;
     readonly CancellationTokenSource stop = new();
     readonly MonitoringService monitor;
-    bool background;
+    bool background, stressPage;
     int snapshotQueued;
     Task? reader;
     bool exiting, closingComplete;
@@ -130,8 +130,9 @@ sealed class Dashboard : CaptionForm
     {
         static string Read(string name) => Encoding.UTF8.GetString(Resource(name));
         var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"))
-            .Replace("/*TUNING_SCRIPT*/", Read("tuning.js"));
-        foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "manrope.ttf" })
+            .Replace("/*TUNING_SCRIPT*/", Read("tuning.js"))
+            .Replace("/*GPU_ENGINE*/", Read("gpu-engine.js")).Replace("/*STRESS_SCRIPT*/", Read("stress.js"));
+        foreach (var file in new[] { "cpu.webp", "gpu.webp", "ram.webp", "rotors.webp", "fur.webp", "compute.webp", "scene.webp", "manrope.ttf" })
             page = page.Replace("@@" + file + "@@", "data:" + (file.EndsWith(".ttf") ? "font/ttf" : "image/webp") + ";base64," + Convert.ToBase64String(Resource(file)));
         page = page.Replace("/*PREFS*/", "window.pulseSettings=" + preferences.ToJson() + ";");
         page = page.Replace("/*TUNING_FIELDS*/", JsonSerializer.Serialize(TuningProfile.Fields, JsonSerializerOptions.Web))
@@ -182,6 +183,8 @@ sealed class Dashboard : CaptionForm
                 {
                     case "ready": reader ??= Task.Run(() => monitor.Run(stop.Token)); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
+                    case "stress-open": stressPage = true; monitor.SetRate(1000); break;
+                    case "stress-close": stressPage = false; monitor.SetRate(preferences.Rate); break;
                     case "pause": monitor.Pause(true); break;
                     case "voltage-tool": BeginInvoke(OpenVoltageTool); break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
@@ -239,7 +242,7 @@ sealed class Dashboard : CaptionForm
     {
         if (next.WindowTheme != preferences.WindowTheme && IsHandleCreated)
             ApplyCaption(next.WindowTheme);
-        if (next.Rate != preferences.Rate) monitor.SetRate(next.Rate);
+        if (!stressPage && next.Rate != preferences.Rate) monitor.SetRate(next.Rate);
         preferences = next;
         if (next.Save()) return;
         const string message = "Не удалось сохранить настройки. Они будут действовать до закрытия Pulse.";
