@@ -139,7 +139,8 @@ sealed class Dashboard : CaptionForm
             page = page.Replace("@@" + name + ".webp@@", Webp(name));
         foreach (var name in new[] { "rotors", "fur", "compute", "scene" })
             page = page.Replace("@@" + name + ".webp@@", "");
-        page = page.Replace("@@manrope.ttf@@", "data:font/ttf;base64," + Convert.ToBase64String(Resource("manrope.ttf")));
+        foreach (var font in new[] { "manrope.ttf", "pixel.ttf" })
+            page = page.Replace("@@" + font + "@@", "data:font/ttf;base64," + Convert.ToBase64String(Resource(font)));
         page = page.Replace("/*PREFS*/", "window.pulseSettings=" + settings + ";");
         page = page.Replace("/*TUNING_FIELDS*/", JsonSerializer.Serialize(TuningProfile.Fields, JsonSerializerOptions.Web))
             .Replace("/*TUNING_VALUES*/", "null");

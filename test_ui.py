@@ -206,7 +206,7 @@ with sync_playwright() as pw:
     assert p.evaluate('messages.slice(-3,-1)')==['pause','resume']
     assert not p.is_checked('#oled')
     p.click('#oled')
-    for theme in ['light','ocean','graphite','ice','pine','rose','amber','plum']:
+    for theme in ['light','ocean','graphite','ice','pine','rose','amber','sunset','aurora','pixel','plum']:
         p.click(f'[data-choice="{theme}"]')
         assert p.get_attribute('html','data-theme')==theme
         assert p.locator('[data-choice][aria-pressed=true]').count()==1

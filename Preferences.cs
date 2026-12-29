@@ -17,7 +17,7 @@ internal sealed record Preferences(string Theme = "graphite", bool Motion = true
         try
         {
             var p = JsonSerializer.Deserialize<Preferences>(json, Options);
-            return p is { Theme: "graphite" or "light" or "ocean" or "plum" or "ice" or "pine" or "rose" or "amber",
+            return p is { Theme: "graphite" or "light" or "ocean" or "plum" or "ice" or "pine" or "rose" or "amber" or "sunset" or "aurora" or "pixel",
                 Unit: "C" or "F", Rate: 1000 or 2000 or 5000 } ? p : null;
         }
         catch (JsonException) { return null; }

@@ -116,20 +116,23 @@ if rotors:
   b.ops.render.render(write_still=True)
  sys.exit(0)
 save('gpu')
-setup((-5,-9,7),6.95,(.01,.75,.73))
-for y in [-.84,.84]:
- box(0,y,-.06,5.7,1.49,.12,blk,.034)
- for i in range(62):
-  if i!=28:box(-2.73+i*.0895,y-.64,.014,.066,.213,.045,gold,.009)
- box(0,y+.105,.056,5.78,1.084,.179,iron,.07)
- box(0,y+.62,.17,5.6,.151,.22,led,.06)
- for i in range(8):
-  x=(i-3.5)*.679
-  box(x,y,.19,.563,.813,.158,blk,.041)
-  box(x,y,.27,.468,.713,.04,iron,.02)
-  for j in range(3):box(x-.12+.109*j,y,.3,.038,.523,.048,steel,.008,-.15)
- for i in [-1,1]:
-  box(i*2.65,y+.53,.31,.277,.468,.126,iron,.043,.29*i)
-  box(i*2.26,y+.506,.31,.353,.282,.096,blk,.035,.29*i)
- box(0,y+.49,.28,3.87,.07,.06,trim)
+# Black anodised DIMMs. The UI animates just the two diffusers.
+setup((-5,-9,10),7.05,(.48,.65,1))
+b.context.scene.view_settings.view_transform='AgX'
+shell=mat((.004,.005,.007),.63,.43)
+shell.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value=.12
+diffuser=mat((.28,.32,.4),.15,.36)
+for side in (-1,1):
+ y=.78*side;x=-.34*side
+ box(x,y,-.02,5.75,1.42,.09,blk,.03)
+ for i in range(68):
+  if i!=31:box(x-2.78+i*.083,y-.634,.03,.063,.17,.015,gold,.003)
+ box(x,y+.06,.106,5.68,1.12,.16,iron,.04)
+ box(x,y+.75,.21,5.71,.31,.25,diffuser,.11)
+ box(x,y+.066,.208,5.79,1.12,.23,shell,.108)
+ for sign in (-1,1):
+  for i in range(3):
+   box(x+sign*(2.39-i*.19),y+.06,.329,.065,.51,.015,steel,.007,-.45)
+ label('P U L S E',x,y+.093,.33,.365,alu)
+ box(x,y-.23,.326,3.55,.032,.014,steel,.005)
 save('ram')

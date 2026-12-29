@@ -7,6 +7,10 @@
 [data-theme="pine"]{--bg:#0c1916;--header:#11231f;--card:#172e28;--btn:#203c33;--selected:#2e5144;--text:#effff8;--muted:#accdbf;--accent:#70ecae;--ink:#082819;--cpu:#70ecae;--gpu:#ffc278;--ram:#78cfff;--disk:#ffc278;--disk2:#78cfff;}
 [data-theme="rose"]{--bg:#23141d;--header:#2b1923;--card:#38202e;--btn:#462939;--selected:#5d344a;--text:#fff3f8;--muted:#dfbccc;--accent:#ff9abd;--ink:#340b21;--cpu:#ff9abd;--gpu:#d0adff;--ram:#79e5ce;--disk:#d0adff;--disk2:#79e5ce;}
 [data-theme="amber"]{--bg:#1c1711;--header:#251f16;--card:#30281e;--btn:#403527;--selected:#564633;--text:#fff9ea;--muted:#d3c3a9;--accent:#ffc360;--ink:#2f1904;--cpu:#ffc360;--gpu:#ff937f;--ram:#88dfdd;--disk:#ff937f;--disk2:#88dfdd;}
+@font-face{font-family:PulsePixel;src:url("@@pixel.ttf@@");unicode-range:U+0030-0039;font-display:swap}
+[data-theme="sunset"]{color-scheme:dark;--bg:#20131c;--header:#301c25;--card:#39212a;--btn:#482b35;--selected:#623647;--text:#fff6ea;--muted:#e4bdba;--accent:#ff986e;--ink:#2a100b;--cpu:#ff986e;--gpu:#ff7fad;--ram:#ffd679;--disk:#ffabc1;--disk2:#ffbb82;--ok:#89edc4;--demo:#ffd778;--danger:#ff9895;--shadow:#0003}
+[data-theme="aurora"]{color-scheme:dark;--bg:#08181f;--header:#0a222c;--card:#102d36;--btn:#173946;--selected:#204d56;--text:#f0fffb;--muted:#acd1d6;--accent:#5ff5c9;--ink:#012924;--cpu:#5ff5c9;--gpu:#bca1ff;--ram:#6cdcff;--disk:#9ffbbc;--disk2:#b6abff;--ok:#6af6b0;--demo:#ffd78a;--danger:#ff9caa;--shadow:#0003}
+[data-theme="pixel"]{color-scheme:dark;--bg:#100c26;--header:#1d1641;--card:#21194b;--btn:#302660;--selected:#473788;--text:#fff9e7;--muted:#c8c3f6;--accent:#ffdb52;--ink:#211331;--cpu:#ffdb52;--gpu:#ff79ba;--ram:#52f7df;--disk:#88baff;--disk2:#c092ff;--ok:#81ff85;--demo:#ffd65f;--danger:#ff858f;--shadow:#0003}
 :root{--border:color-mix(in srgb,var(--text) 10%,var(--card));--grid:color-mix(in srgb,var(--text) 14%,var(--card));--edge:color-mix(in srgb,var(--text) 15%,var(--card));--soft:color-mix(in srgb,var(--text) 79%,var(--card));--gap:18px;--pad:clamp(18px,1.9vw,28px)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -600,3 +604,36 @@ html.background .hardware *{animation-play-state:paused}
  .running #testNote{padding-top:12px}
  #stress.running{padding-bottom:66px}
 }
+
+/* Black DIMMs, shared between Overview and Tuning. */
+#ram .ramArt{width:55%;height:118%;top:-9%;right:-2%}
+html[data-theme=sunset][data-oled=off] body{background-image:linear-gradient(160deg,#ff80341a,transparent 45%,#ff599410);background-attachment:fixed}
+html[data-theme=aurora][data-oled=off] body{background-image:radial-gradient(ellipse at 12% 0,#17ffc51a,transparent 48%),radial-gradient(ellipse at 90% 25%,#8d4aff25,transparent 55%);background-attachment:fixed}
+
+/* Arcade palette and square pixels. Keep regular text for Cyrillic labels. */
+html[data-theme=pixel][data-oled=off] body{
+ background-image:linear-gradient(#bcb3ff0a 1px,transparent 1px),linear-gradient(90deg,#bcb3ff0a 1px,transparent 1px);
+ background-size:24px 24px
+}
+html[data-theme=pixel] :is(article,dialog,button,.badge,.meter,.tuneTemp,.tuneField output,.square,.select,select,.toggle,#status,#status:before){
+ border-radius:0
+}
+html[data-theme=pixel] :is(article,dialog){
+ border:2px solid color-mix(in srgb,var(--color,var(--gpu)) 50%,var(--card));
+ box-shadow:4px 4px 0 #070519
+}
+html[data-theme=pixel] :is(.component,.tuneCard){background:var(--card)}
+html[data-theme=pixel] :is(.component,.tuneCard):before{background:linear-gradient(135deg,transparent 55%,var(--color) 55% 75%,transparent 75%) 0 0/12px 12px;opacity:.25}
+html[data-theme=pixel] .temp:not(:has(.absent)),html[data-theme=pixel] .load b{
+ font-family:PulsePixel,Manrope,sans-serif;font-weight:400;letter-spacing:0
+}
+html[data-theme=pixel] .temp small{font-family:Manrope,sans-serif}
+html[data-theme=pixel] .meter{mask:repeating-linear-gradient(90deg,black 0 calc(5% - 3px),transparent calc(5% - 3px) 5%)}
+html[data-theme=pixel] .meter span{background:var(--color)}
+html[data-theme=pixel] nav button.active{box-shadow:inset 0 -3px var(--accent)}
+html[data-theme=pixel] .brand svg{display:none}
+html[data-theme=pixel] .brand:before{
+ content:"";width:33px;height:27px;background:var(--gpu);filter:drop-shadow(0 3px #0005);
+ clip-path:polygon(0 11%,9% 11%,9% 0,36% 0,36% 11%,45% 11%,45% 22%,55% 22%,55% 11%,64% 11%,64% 0,91% 0,91% 11%,100% 11%,100% 44%,91% 44%,91% 55%,82% 55%,82% 66%,73% 66%,73% 77%,64% 77%,64% 89%,55% 89%,55% 100%,45% 100%,45% 89%,36% 89%,36% 77%,27% 77%,27% 66%,18% 66%,18% 55%,9% 55%,9% 44%,0 44%)
+}
+.preview[data-theme=pixel],.preview[data-theme=pixel] span{border-radius:0}

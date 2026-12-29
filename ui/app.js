@@ -39,7 +39,7 @@ const art={cpu:'@@cpu.webp@@',gpu:'@@gpu.webp@@',ram:'@@ram.webp@@'};const keys=
 const hidden=new Set(),stats=new Map();
 let data={},points=[],page='home',paused=false,metric='Load',unit='C',timer,hover=null,rate=1000;
 const root=document.documentElement;
-const themes={graphite:'Графит',light:'Светлая',ocean:'Океан',plum:'Слива',ice:'Иней',pine:'Хвоя',rose:'Сакура',amber:'Янтарь'};
+const themes={graphite:'Графит',light:'Светлая',ocean:'Океан',plum:'Слива',ice:'Иней',pine:'Хвоя',rose:'Сакура',amber:'Янтарь',sunset:'Закат',aurora:'Аврора',pixel:'8-бит'};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let saved=window.pulseSettings;
 if(demo){
@@ -120,12 +120,12 @@ Object.entries(groups).forEach(([k,label])=>$('group').add(new Option(label,k)))
 let rotors='@@rotors.webp@@';
 function hardwareArt(k,cls){
  const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>`:
- k==='ram'?[`M96 208L435 102`,`M173 286L512 181`].map((path,i)=>{
+ k==='ram'?[`M8 227L456 54`,`M135 295L583 121`].map((path,i)=>{
   const id='led-'+cls+i;
-  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="526" y2="0">
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${i?135:8}" y1="0" x2="${i?583:456}" y2="0">
    <stop stop-color="#ff4c94"/><stop offset=".24" stop-color="#ad59ff"/><stop offset=".46" stop-color="#419dff"/>
    <stop offset=".66" stop-color="#34ffce"/><stop offset=".85" stop-color="#ffeb50"/><stop offset="1" stop-color="#ff5863"/>
-  </linearGradient></defs><g class="ledStrip" stroke="url(#${id})" fill="none">
+  </linearGradient></defs><g class="ledStrip" stroke-linecap="round" stroke="url(#${id})" fill="none">
    <path d="${path}" stroke-width="40" opacity=".8" style="filter:blur(16px)"/>
    <path d="${path}" stroke-width="18"/><path d="${path}" stroke="white" opacity=".54" stroke-width="5"/>
   </g>`
@@ -428,7 +428,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.11.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.12.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();

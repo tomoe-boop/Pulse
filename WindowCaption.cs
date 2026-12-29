@@ -34,6 +34,9 @@ internal static class WindowCaption
             "pine" => (0x11231f, 0xeffff8),
             "rose" => (0x2b1923, 0xfff3f8),
             "amber" => (0x251f16, 0xfff9ea),
+            "sunset" => (0x301c25, 0xfff6ea),
+            "aurora" => (0x0a222c, 0xf0fffb),
+            "pixel" => (0x1d1641, 0xfff9e7),
             "plum" => (0x211928, 0xfbf4ff),
             _ => (0x15161b, 0xf6f6fa)
         };

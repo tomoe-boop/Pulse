@@ -113,6 +113,11 @@ Check(MemoryCleaner.Summary(300, null, 2, false).Contains("недоступен"
 #if WINDOWS
 var prefs = new Preferences("ice", false, "F", 2000, true, true);
 Check(Preferences.Parse(prefs.ToJson()) == prefs, "Restore validated preferences");
+foreach (var name in new[] { "sunset", "aurora", "pixel" })
+{
+    var style = prefs with { Theme = name, Oled = false };
+    Check(Preferences.Parse(style.ToJson())?.WindowTheme == name, "Restore theme " + name);
+}
 Check(Preferences.Parse((prefs with { Rate = 1 }).ToJson()) == null, "Reject unknown rates");
 Check(Preferences.Parse((prefs with { Theme = "<script>" }).ToJson()) == null, "Reject invalid themes");
 Check(Preferences.Parse("broken") == null, "Invalid registry data");
@@ -284,7 +289,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22000) && !SystemInformation.HighContrast)
         {
             // Caption and text colors are set-only DWM attributes. Check both HRESULTs.
-            foreach (var theme in new[] { "oled","ice","pine","rose","amber","light", "ocean", "plum", "graphite" })
+            foreach (var theme in new[] { "oled","ice","pine","rose","amber","sunset","aurora","pixel","light", "ocean", "plum", "graphite" })
                 Check(WindowCaption.Apply(form.Handle,theme), "Native caption " + theme);
             Console.WriteLine("Native caption colors OK");
         }
@@ -297,7 +302,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
             Application.DoEvents();
             var strip = custom.Controls.Cast<Control>().Single(c=>c.Dock==DockStyle.Top);
             Check(content.Top==strip.Bottom && content.Top>0,"Custom title layout");
-            foreach (var theme in new[] {"oled","ice","pine","rose","amber","graphite","ocean","light","plum"})
+            foreach (var theme in new[] {"oled","ice","pine","rose","amber","sunset","aurora","pixel","graphite","ocean","light","plum"})
             {
                 custom.ApplyCaption(theme);
                 if (!SystemInformation.HighContrast)
