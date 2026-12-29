@@ -72,6 +72,18 @@ with sync_playwright() as pw:
     p.select_option('#language','en')
     assert p.inner_text('#prefsTitle')=='Settings'
     assert p.get_attribute('html','lang')=='en'
+    # Hardware messages are supplied by C# after the page is already in English.
+    p.evaluate('''() => {
+        const sample=document.createElement("span");
+        sample.id="testSensorMessage";
+        sample.textContent="Датчики оборудования · Кулер ЦП · Сохранённый профиль";
+        sample.title="XTU заблокировал изменение напряжения. Pulse не отключает защиту процессора.";
+        document.body.append(sample);
+    }''')
+    assert p.inner_text('#testSensorMessage')=='Hardware sensors · CPU fan · Saved profile'
+    assert p.get_attribute('#testSensorMessage','title').startswith('XTU blocked the voltage change.')
+    p.evaluate('document.querySelector("#testSensorMessage").textContent="Максимум ядра · 3500 МГц"')
+    assert p.inner_text('#testSensorMessage')=='Maximum core clock · 3500 MHz'
     prefs=p.evaluate("JSON.parse(messages.at(-1).slice(6))")
     assert prefs['glass'] and prefs['pixelFont'] and prefs['language']=='en'
     for choice in p.locator('[data-choice]').all():
@@ -89,6 +101,8 @@ with sync_playwright() as pw:
     p.click('#settings')
     p.select_option('#language','ru')
     assert p.inner_text('#prefsTitle')=='Настройки'
+    assert p.inner_text('#testSensorMessage')=='Максимум ядра · 3500 МГц'
+    assert p.get_attribute('#testSensorMessage','title').startswith('XTU заблокировал изменение')
     assert not errors,errors
     browser.close()
     print('CPU/RAM commands, safeguards, language, glass, pixel font, Trio lighting OK')

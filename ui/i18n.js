@@ -2,6 +2,165 @@
 // profiles remain independent of the selected language.
 const english=new Map(`Мониторинг компьютера|PC monitor
 Демонстрация|Demo
+Центральный процессор|Central processor
+Видеокарта не найдена|No GPU detected
+Физическая память|Physical memory
+ОЗУ · напряжение по SMBIOS|RAM · SMBIOS voltage
+Датчики оборудования|Hardware sensors
+Диски|Drives
+Плата|Motherboard
+Ошибка проверки PawnIO|Could not check PawnIO
+Кулеры|Fans
+Нужны один определённый ЦП и права администратора.|Requires a single identified processor and administrator access.
+Windows · доля занятого времени|Windows · busy time
+Windows · оценка частоты|Windows · estimated clock
+LibreHardwareMonitor · средняя по ядрам|LibreHardwareMonitor · core average
+Свободно памяти|Available memory
+Температуры доступны|Temperatures available
+Источники показаний указаны в конфигурации.|See configuration for the sensor sources.
+Нет доступа к сведениям об установке|Cannot read installation details
+Очистка ОЗУ доступна только в Windows.|RAM cleanup requires Windows.
+Очистка ОЗУ уже выполняется.|RAM cleanup already in progress.
+Не удалось проверить учётную запись Windows.|Could not verify the Windows account.
+Не удалось измерить доступную память.|Could not measure available memory.
+Windows не удалось сократить использование ОЗУ.|Windows could not reduce RAM usage.
+Не удалось завершить очистку ОЗУ.|Could not complete RAM cleanup.
+Не удалось запустить мониторинг. Перезапустите Pulse.|Could not start monitoring. Restart Pulse.
+Нужен работающий мониторинг.|Monitoring must be active.
+Ошибка датчиков. Запрос отменён.|Sensor error. Request cancelled.
+мкВ|µV
+Некорректный диапазон драйвера.|Invalid driver range.
+Защита Pulse исключает доступные изменения.|No changes are within the Pulse safety limits.
+Для подключения сбросьте активные настройки и проверьте поддержку ЦП.|Reset active settings and check CPU support before connecting.
+Нужна свежая температура ЦП ниже 80 °C.|A recent CPU reading below 80 °C is required.
+Нет допустимого диапазона изменения напряжения.|No valid voltage adjustment range available.
+подключён. Изменений пока нет. Доступно только снижение и возврат к исходному значению.|connected. No changes yet. You can only lower the value or restore its original setting.
+Интерфейс управления недоступен. Проверьте версию и состояние утилиты производителя.|Control unavailable. Check your vendor utility version and status.
+Нет настроек для сравнения.|No settings to compare.
+Регулятор недоступен.|Control unavailable.
+— изменился план или источник питания. Перезапустите Pulse.|— the power plan or source changed. Restart Pulse.
+Недопустимый параметр или значение.|Invalid setting or value.
+— высокая температура или нет свежих показаний.|— high temperature or no recent readings.
+Сменился план или источник питания. Перезапустите Pulse.|Power plan or source changed. Restart Pulse.
+Настройка изменилась вне Pulse. Перезапустите приложение.|Setting changed outside Pulse. Restart the app.
+Данные температуры ЦП устарели во время проверки.|CPU temperature data became stale during verification.
+Драйвер изменил настройку.|The driver changed the setting.
+Уставка прочитана повторно. Vcore зависит от нагрузки.|The setpoint was read back. Vcore depends on load.
+Стороннее изменение напряжения.|External voltage change.
+Изменено вне Pulse. Перезапустите приложение.|Changed outside Pulse. Restart the app.
+изменена вне Pulse, пропускаем. Перезапустите Pulse.|changed outside Pulse, skipping. Restart Pulse.
+Сброс не подтверждён.|Reset unconfirmed.
+Профиля пока нет|No profile yet
+Конфигурация ПК изменилась. Профиль недоступен.|Hardware configuration changed. Profile unavailable.
+Регуляторы или диапазоны изменились. Профиль недоступен.|Controls or ranges changed. Profile unavailable.
+Сохранённый профиль|Saved profile
+Не удалось прочитать профиль|Could not read the profile
+Неизвестная версия AMD Overdrive.|Unknown AMD Overdrive version.
+Сначала выберите ручной режим в AMD Software.|Select manual mode in AMD Software first.
+Не определён индекс видеокарты AMD.|Could not identify the AMD GPU index.
+Драйвер не предоставляет AMD Overdrive 8.|Driver does not provide AMD Overdrive 8.
+Значение вне диапазона AMD.|Outside AMD range.
+Максимум ядра|Maximum core clock
+Максимум памяти|Maximum memory clock
+Цель охлаждения|Cooling target
+Лимит напряжения|Voltage limit
+AMD Overdrive 8 недоступен.|AMD Overdrive 8 unavailable.
+Неизвестен источник питания.|Unknown power source.
+Недопустимый процент.|Invalid percentage.
+Укажите 0 (авто) или от 100 до 6500 МГц.|Set 0 (auto) or 100 to 6500 MHz.
+Лимит частоты ЦП|CPU clock limit
+План Windows · от сети|Windows plan · plugged in
+План Windows · от батареи|Windows plan · battery
+План Windows —|Windows plan —
+Кулеры GPU|GPU fans
+Кулер ЦП|CPU fan
+Обдув ОЗУ|RAM cooling
+Нужны показания температуры ниже порога защиты.|Temperature readings below the safety threshold are required.
+Скорость кулеров не подтверждена датчиком.|Fan speed not confirmed by the sensor.
+Проверьте температуру и текущую скорость.|Check temperature and current speed.
+Проверьте температуру и текущую скорость. Снижать автоматическую скорость нельзя.|Check temperature and current speed. Speed cannot be set below the automatic value.
+Эта версия службы Intel XTU несовместима с Pulse.|This Intel XTU service version is incompatible with Pulse.
+Не найдены компоненты службы Intel XTU. Доступна ручная настройка в утилите.|Intel XTU service components missing. Manual tuning is available in the utility.
+Служба XTU отклонила подключение.|The XTU service refused the connection.
+Служба Intel XTU отклонила запрос или недоступна.|The Intel XTU service rejected the request or is unavailable.
+Для выбранной видеокарты нет совместимого интерфейса NVIDIA NVML.|No compatible NVIDIA NVML interface for this GPU.
+NVIDIA NVML не поддерживает прямую установку напряжения.|NVIDIA NVML does not support direct voltage control.
+Сеанс NVML уже запущен.|NVML session already active.
+Кулерами уже управляет другая программа.|Another app is controlling the fans.
+Смещение частоты ядра|Core clock offset
+Смещение частоты памяти|Memory clock offset
+Эта версия NVIDIA NVML не поддерживает функцию|This NVIDIA NVML version does not support
+Не удалось загрузить nvml.dll из System32. Проверьте драйвер NVIDIA.|Could not load nvml.dll from System32. Check the NVIDIA driver.
+Найдено несколько одноимённых видеокарт NVIDIA. Выбор неоднозначен.|Multiple NVIDIA GPUs have the same name. Cannot select one reliably.
+NVML не удалось сопоставить выбранную видеокарту.|NVML could not match the selected GPU.
+Сеанс NVML завершён.|NVML session ended.
+Драйвер NVIDIA не сообщил допустимый диапазон регулировки.|The NVIDIA driver did not report the adjustment range.
+Значение вне диапазона, разрешённого драйвером NVIDIA.|Outside the range allowed by the NVIDIA driver.
+Нет точного диапазона мощности в ваттах.|No precise power range in watts.
+Проверьте режимы всех кулеров в драйвере.|Check all fan modes in the driver.
+Неверная скорость.|Invalid speed.
+Нельзя снизить автоматическую скорость.|Cannot reduce automatic fan speed.
+NVML не сообщил допустимую целевую температуру.|NVML did not report the allowed temperature target.
+Целевая температура|Target temperature
+библиотека не инициализирована|library not initialized
+драйвер отклонил параметр или режим работы|driver rejected the setting or operating mode
+эта видеокарта или драйвер не поддерживает операцию|operation unsupported by this GPU or driver
+недостаточно прав. Перезапустите Pulse от имени администратора|insufficient privileges. Restart Pulse as administrator
+устройство не найдено|device not found
+недостаточный размер буфера|buffer too small
+ошибка питания видеокарты|GPU power error
+драйвер NVIDIA не загружен|NVIDIA driver not loaded
+истекло время ожидания ответа|response timed out
+функция недоступна в этой версии драйвера|feature unavailable in this driver version
+связь с видеокартой потеряна|GPU connection lost
+видеокарте требуется перезапуск|GPU requires a restart
+несовместимая версия библиотеки или драйвера|incompatible library or driver version
+видеокарта занята|GPU busy
+недостаточно ресурсов|insufficient resources
+данные недоступны|data unavailable
+частота не поддерживается|unsupported clock
+устройство не готово|device not ready
+ошибка драйвера NVIDIA|NVIDIA driver error
+Не найден работающий драйвер Ryzen Master V20. Pulse не устанавливает драйверы.|No active Ryzen Master V20 driver found. Pulse does not install this driver.
+Нет AMD Ryzen Master CLI. Обычная версия Ryzen Master может не включать этот компонент. Доступна ручная настройка в утилите.|AMD Ryzen Master CLI missing. Standard Ryzen Master installations may omit it. Manual tuning is available in the utility.
+Ryzen Master CLI не запустился.|Ryzen Master CLI could not start.
+Ryzen Master CLI не ответил. Проверьте настройки в утилите.|Ryzen Master CLI did not respond. Check the utility settings.
+Ошибка Ryzen Master CLI. Проверьте доступ и режим процессора.|Ryzen Master CLI error. Check access and CPU mode.
+Не найдена папка Program Files.|Program Files folder missing.
+Не удалось подтвердить подпись или путь компонента производителя.|Could not verify the vendor component signature or path.
+Ryzen Master CLI отклонил запрос. Проверьте драйвер, режим и ограничения BIOS.|Ryzen Master CLI rejected the request. Check the driver, mode and BIOS limits.
+Для регулировки P0 нужен уже активный режим Manual в Ryzen Master. Pulse не меняет режим ЦП.|P0 adjustment requires Ryzen Master to already be in Manual mode. Pulse does not switch CPU modes.
+Нет однозначного значения напряжения P0 от Ryzen Master.|No unambiguous P0 voltage reading from Ryzen Master.
+Неподдерживаемое значение или шаг P0.|Unsupported P0 value or step.
+Напряжение P0 меняется автоматически.|P0 voltage changes automatically.
+Недопустимый запрос P0 или устарели данные температуры.|Invalid P0 request or stale temperature data.
+Напряжение ЦП · P0|CPU voltage · P0
+XTU не подтвердил параметр Core Voltage Offset.|XTU did not confirm Core Voltage Offset.
+XTU не разрешает отрицательное смещение.|XTU does not allow a negative offset.
+Не удалось определить единицы смещения XTU.|Could not determine XTU offset units.
+Исходное смещение XTU вне диапазона Pulse.|Initial XTU offset outside the Pulse range.
+Диапазон XTU изменился.|XTU range changed.
+Смещение вне диапазона или устарели данные температуры.|Offset outside range or stale temperature data.
+Смещение ядра ЦП|CPU core offset
+Служба XTU не предоставила параметры Core Voltage Offset.|XTU service did not provide Core Voltage Offset parameters.
+XTU настроен на восстановление при загрузке. Изменение сеанса недоступно.|XTU is set to restore settings at startup. Session changes unavailable.
+XTU заблокировал изменение напряжения. Pulse не отключает защиту процессора.|XTU blocked the voltage change. Pulse keeps CPU protection enabled.
+Настройки XTU изменились вне Pulse.|XTU settings changed outside Pulse.
+XTU не подтвердил отдельное изменение смещения без перезагрузки.|XTU could not confirm a standalone offset change without a restart.
+Нет свежей безопасной температуры ЦП.|No recent safe CPU temperature reading.
+Служба XTU отказала в применении.|The XTU service rejected the change.
+Не удалось проверить доступ (код|Could not verify access (code
+Нет температуры|No temperature reading for
+ожидалось|expected
+считано|read
+Запрошено|Requested
+получено|received
+AMD Overdrive 8 — ошибка драйвера|AMD Overdrive 8 — driver error
+Нет показаний за этот период|No readings for this period
+Ожидание показаний|Waiting for readings
+мкСм|µS
+Окно закрыто|Window closed
+Для чтения датчиков откройте Pulse.exe в Windows.|Open Pulse.exe in Windows for sensor readings.
 По принципу|Inspired by
 потоков|threads
 Ошибка чтения датчиков. Повторяем опрос…|Sensor read error. Retrying…
