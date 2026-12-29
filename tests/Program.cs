@@ -111,7 +111,7 @@ Check(MemoryCleaner.Summary(500, 300, 0, true).Contains("500 → 300 МБ · Т�
 Check(MemoryCleaner.Summary(300, 500, 1, true).EndsWith("— 2"), "Pulse counted once");
 Check(MemoryCleaner.Summary(300, null, 2, false).Contains("недоступен"), "Do not invent an unavailable reading");
 #if WINDOWS
-var prefs = new Preferences("plum", false, "F", 2000);
+var prefs = new Preferences("ice", false, "F", 2000, true);
 Check(Preferences.Parse(prefs.ToJson()) == prefs, "Restore validated preferences");
 Check(Preferences.Parse((prefs with { Rate = 1 }).ToJson()) == null, "Reject unknown rates");
 Check(Preferences.Parse((prefs with { Theme = "<script>" }).ToJson()) == null, "Reject invalid themes");
@@ -277,7 +277,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22000) && !SystemInformation.HighContrast)
         {
             // Caption and text colors are set-only DWM attributes. Check both HRESULTs.
-            foreach (var theme in new[] { "light", "ocean", "plum", "graphite" })
+            foreach (var theme in new[] { "ice","pine","rose","amber","light", "ocean", "plum", "graphite" })
                 Check(WindowCaption.Apply(form.Handle,theme), "Native caption " + theme);
             Console.WriteLine("Native caption colors OK");
         }
@@ -290,7 +290,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
             Application.DoEvents();
             var strip = custom.Controls.Cast<Control>().Single(c=>c.Dock==DockStyle.Top);
             Check(content.Top==strip.Bottom && content.Top>0,"Custom title layout");
-            foreach (var theme in new[] {"graphite","ocean","light","plum"})
+            foreach (var theme in new[] {"ice","pine","rose","amber","graphite","ocean","light","plum"})
             {
                 custom.ApplyCaption(theme);
                 if (!SystemInformation.HighContrast)

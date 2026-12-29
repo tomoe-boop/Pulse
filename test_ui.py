@@ -172,14 +172,25 @@ with sync_playwright() as pw:
     p.click('#pause');p.click('#pause');p.click('#settings');p.select_option('#rate','5000')
     assert not p.is_visible('#uninstall')
     assert p.evaluate('messages.slice(-3,-1)')==['pause','resume']
-    for theme in ['light','ocean','graphite','plum']:
+    for theme in ['light','ocean','graphite','ice','pine','rose','amber','plum']:
         p.click(f'[data-choice="{theme}"]')
         assert p.get_attribute('html','data-theme')==theme
         assert p.locator('[data-choice][aria-pressed=true]').count()==1
+    assert not p.is_checked('#snow')
+    p.click('#snow')
+    assert p.locator('#snowfall span').count()==36
+    p.evaluate("postSample({type:'background',hidden:true})")
+    assert not p.is_visible('#snowfall')
+    p.evaluate("postSample({type:'background',hidden:false})")
+    assert p.is_visible('#snowfall')
+    p.click('#snow')
+    assert not p.locator('#snowfall span').count()
+    p.click('#snow')
     p.click('#motion')
+    assert not p.locator('#snowfall span').count() and p.is_disabled('#snow')
     assert p.get_attribute('html','data-motion')=='off'
     prefs=p.evaluate('JSON.parse(messages.at(-1).slice(6))')
-    assert prefs=={'theme':'plum','motion':False,'rate':5000,'unit':'C'}
+    assert prefs=={'theme':'plum','motion':False,'snow':True,'rate':5000,'unit':'C'}
     p.evaluate("postSample({type:'preferences-error',message:'Ошибка сохранения'})")
     assert p.inner_text('#prefMessage')=='Ошибка сохранения'
     p.keyboard.press('Escape')
@@ -230,14 +241,15 @@ with sync_playwright() as pw:
     assert p.inner_text('#notice')=='Ошибка чтения'
     p.goto('about:blank')
     restored=native.replace('<body>', '<body data-installed>').replace('/*PREFS*/',
-        'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true};')
+        'window.pulseSettings={theme:"ocean",rate:2000,unit:"F",motion:true,snow:true};')
     restored=restored.replace('window.tuningValues=null','window.tuningValues='+json.dumps(expected))
     p.set_content(restored)
     assert p.get_attribute('html','data-theme')=='ocean'
     assert p.input_value('#rate')=='2000' and p.get_attribute('[data-unit="F"]','class')=='active'
+    assert p.locator('#snowfall span').count()==36
     p.emulate_media(reduced_motion='reduce')
     p.wait_for_selector('html[data-motion=off]',state='attached')
-    assert p.is_disabled('#motion')
+    assert p.is_disabled('#motion') and not p.locator('#snowfall span').count()
     p.set_viewport_size({'width':500,'height':460})
     assert p.evaluate('document.body.scrollWidth <= innerWidth')
     p.click('[data-page=tuning]')

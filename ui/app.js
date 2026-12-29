@@ -38,13 +38,43 @@ const art={cpu:'@@cpu.webp@@',gpu:'@@gpu.webp@@',ram:'@@ram.webp@@'};const keys=
 const hidden=new Set(),stats=new Map();
 let data={},points=[],page='home',paused=false,metric='Load',unit='C',timer,hover=null,rate=1000;
 const root=document.documentElement;
-const themes={graphite:'Графит',light:'Светлая',ocean:'Океан',plum:'Слива'};
+const themes={graphite:'Графит',light:'Светлая',ocean:'Океан',plum:'Слива',ice:'Иней',pine:'Хвоя',rose:'Сакура',amber:'Янтарь'};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let saved=window.pulseSettings;
 if(demo){
  try{saved=JSON.parse(localStorage.getItem('pulse.prefs'))}catch{}
 }
 let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
+let snow=saved?.snow===true,background=false;
+const sky=document.createElement('div');
+sky.id='snowfall';
+sky.setAttribute('aria-hidden','true');
+document.body.append(sky);
+function renderSnow(){
+ const enabled=motion&&!reduced.matches;
+ $('snow').disabled=!enabled;
+ $('snow').checked=enabled&&snow;
+ $('snow').parentElement.firstElementChild.textContent=enabled?'Падающие снежинки':'Снежинки · включите анимации';
+ if(!snow||!enabled){sky.replaceChildren();return}
+ sky.hidden=background||document.hidden;
+ if(sky.hidden||sky.childElementCount)return;
+ // Distribute the flakes across the viewport. Only transforms animate.
+ for(let i=0;i<36;i++){
+  const flake=document.createElement('span');
+  const depth=Math.random();
+  flake.style.left=(i+Math.random())*100/36+'%';
+  flake.style.width=(5+depth*12)+'px';
+  flake.style.opacity=.23+depth*.45;
+  flake.style.animationDuration=(26-depth*15)+'s';
+  flake.style.animationDelay=-Math.random()*26+'s';
+  flake.style.setProperty('--drift',(Math.random()>.5?1:-1)*(16+Math.random()*42)+'px');
+  if(depth>.25)flake.innerHTML='<svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">'+
+    [0,60,120,180,240,300].map(angle=>'<path transform="rotate('+angle+')" d="M0 0V-11M-3 -8L0 -5L3 -8"/>').join('')+'</svg>';
+  sky.append(flake);
+ }
+}
+document.addEventListener('visibilitychange',renderSnow);
+$('snow').onchange=e=>{snow=e.target.checked;renderSnow();savePrefs()};
 let motion=saved?.motion!==false;
 rate=[1000,2000,5000].includes(saved?.rate)?saved.rate:1000;
 unit=saved?.unit==='F'?'F':'C';
@@ -52,6 +82,7 @@ $('themes').innerHTML=Object.entries(themes).map(([k,name])=>
  '<button data-choice="'+k+'"><span class="preview" data-theme="'+k+'"><span></span>'+icon('check')+'</span>'+name+'</button>'
 ).join('');
 function applyAppearance(){
+ renderSnow();
  root.dataset.theme=theme;
  root.dataset.motion=motion&&!reduced.matches?'on':'off';
  $('motion').checked=motion&&!reduced.matches;
@@ -60,7 +91,7 @@ function applyAppearance(){
  all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
 }
 function savePrefs(){
- const json=JSON.stringify({theme,motion,rate,unit});
+ const json=JSON.stringify({theme,motion,rate,unit,snow});
  if(host)send('prefs:'+json);
  if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
 }
@@ -368,13 +399,14 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.7.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.8.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
-  if(payload.type==='memory-clean')cleanResult(payload);
+  if(payload.type==='background'){background=payload.hidden;renderSnow()}
+  else if(payload.type==='memory-clean')cleanResult(payload);
   else if(payload.type==='tuning-state'){
    tuning.receive(payload);
    if(!payload.success&&payload.message&&page!=='tuning')showResult($('toast'),payload);

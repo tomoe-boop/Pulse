@@ -29,6 +29,10 @@ internal static class WindowCaption
         {
             "light" => (0xffffff, 0x191d2c),
             "ocean" => (0x0b1c2e, 0xf0f8ff),
+            "ice" => (0x17243d, 0xf1faff),
+            "pine" => (0x11231f, 0xeffff8),
+            "rose" => (0x2b1923, 0xfff3f8),
+            "amber" => (0x251f16, 0xfff9ea),
             "plum" => (0x211928, 0xfbf4ff),
             _ => (0x15161b, 0xf6f6fa)
         };

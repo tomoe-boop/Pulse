@@ -74,7 +74,8 @@ sealed class Dashboard : CaptionForm
         Resize += (_,_) => BackgroundChanged();
         BackColor = ColorTranslator.FromHtml(preferences.Theme switch
         {
-            "light" => "#f2f4f8", "ocean" => "#091624", "plum" => "#191320", _ => "#0f1014"
+            "light" => "#f2f4f8", "ocean" => "#091624", "plum" => "#191320",
+            "ice" => "#111b31", "pine" => "#0c1916", "rose" => "#23141d", "amber" => "#1c1711", _ => "#0f1014"
         });
         StartPosition = FormStartPosition.CenterScreen;
         var area = Screen.PrimaryScreen!.WorkingArea;
@@ -98,6 +99,11 @@ sealed class Dashboard : CaptionForm
         if (next == background) return;
         background = next;
         monitor.Hide(next);
+        try
+        {
+            browser?.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "background", hidden = next }));
+        }
+        catch (InvalidOperationException ex) { Debug.WriteLine(ex); }
         UpdateBrowserMemory();
     }
 
