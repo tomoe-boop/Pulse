@@ -237,7 +237,7 @@ with sync_playwright() as pw:
     for theme in ['light','ocean','graphite','ice','pine','rose','amber','sunset','aurora','pixel','plum']:
         p.click(f'[data-choice="{theme}"]')
         assert p.get_attribute('html','data-theme')==theme
-        assert p.evaluate("""() => [...document.querySelectorAll('.duoLights path,.haloLights circle,.haloLights path')].every(path =>
+        assert p.evaluate("""() => [...document.querySelectorAll('.duoLights path,.trioLights path,.haloLights circle,.haloLights path')].every(path =>
             getComputedStyle(path).stroke === getComputedStyle(document.querySelector('.brand svg')).color)""")
         assert p.locator('[data-choice][aria-pressed=true]').count()==1
     p.wait_for_timeout(350)
@@ -259,7 +259,7 @@ with sync_playwright() as pw:
     assert not p.locator('#snowfall span').count() and p.is_disabled('#snow')
     assert p.get_attribute('html','data-motion')=='off'
     prefs=p.evaluate('JSON.parse(messages.at(-1).slice(6))')
-    assert prefs=={'theme':'plum','pixelFont':True,'gpuModel':'halo','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
+    assert prefs=={'theme':'plum','language':'ru','glass':False,'pixelFont':True,'gpuModel':'halo','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
     p.evaluate("postSample({type:'preferences-error',message:'Ошибка сохранения'})")
     assert p.inner_text('#prefMessage')=='Ошибка сохранения'
     p.keyboard.press('Escape')

@@ -230,6 +230,10 @@ Section "Pulse"
   ClearErrors
   ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" install "$INSTDIR\." "$UiMode" "$EXEPATH" "${BUNDLE}" "$DesktopOption" "$MenuOption"' $0
   !insertmacro CheckResult
+  ${IfNot} ${Silent}
+    DetailPrint "Проверка PawnIO и загрузка драйвера с вашего согласия…"
+    ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" pawnio' $0
+  ${EndIf}
 SectionEnd
 
 Section "Uninstall"

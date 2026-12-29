@@ -45,6 +45,10 @@ let saved=window.pulseSettings;
 if(demo){
  try{saved=JSON.parse(localStorage.getItem('pulse.prefs'))}catch{}
 }
+let language=saved?.language==='en'?'en':'ru',glass=saved?.glass===true;
+$('glass').onchange=e=>{glass=e.target.checked;applyAppearance();savePrefs()};
+$('language').value=language;
+$('language').onchange=e=>{language=e.target.value;localize();savePrefs()};
 let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
 let pixelFont=typeof saved?.pixelFont==='boolean'?saved.pixelFont:null;
 $('pixelFont').onchange=e=>{pixelFont=e.target.checked;applyAppearance();savePrefs()};
@@ -91,6 +95,7 @@ $('themes').innerHTML=Object.entries(themes).map(([k,name])=>
 function applyAppearance(){
  renderSnow();
  root.dataset.theme=theme;
+ root.dataset.glass=glass?'on':'off';$('glass').checked=glass;
  $('pixelFont').checked=pixelFont??(theme==='pixel');
  root.dataset.pixelFont=$('pixelFont').checked?'on':'off';
  root.dataset.oled=oled?'on':'off';
@@ -102,7 +107,7 @@ function applyAppearance(){
  all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
 }
 function savePrefs(){
- const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel});
+ const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel,glass,language});
  if(host)send('prefs:'+json);
  if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
 }
@@ -145,7 +150,10 @@ const haloLights=`<g class="haloLights" fill="none" stroke="currentColor">
   <circle cx="-125" r="99.1"/><circle cx="125" r="99.1"/>
  </g>
 </g>`;
-const lighting={gpu:duoLights,trio:'',halo:haloLights};
+const trioLights=`<g class="trioLights" fill="none" stroke="currentColor" stroke-linecap="round">
+ <path stroke-width="6" d="M240.5 272L420 326 M199 239L227 219 M268 156L272 129 M376 292L404 272 M445 210L449 182"/>
+</g>`;
+const lighting={gpu:duoLights,trio:trioLights,halo:haloLights};
 $('gpuModels').innerHTML=Object.entries(modelNames).map(([id,name])=>
  `<button data-model="${id}" aria-pressed="${gpuModel===id}"><span class="gpuPreview"><img alt="" src="${models[id]}">${lighting[id]?`<svg aria-hidden="true" viewBox="0 0 660 480">${lighting[id]}</svg>`:''}</span>${name}</button>`
 ).join('');
@@ -162,7 +170,7 @@ function showModel(){
 showModel();
 function hardwareArt(k,cls){
  const rotors=sheets[gpuModel];
- const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>${duoLights}${haloLights}`:
+ const extra=k==='gpu'?`<svg width="660" height="480" overflow="hidden"><image class="rotorSheet" width="7920" height="480" ${rotors?'href="'+rotors+'"':''}/></svg>${duoLights}${trioLights}${haloLights}`:
  k==='ram'?[`M8 227L456 54`,`M135 295L583 121`].map((path,i)=>{
   const id='led-'+cls+i;
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${i?135:8}" y1="0" x2="${i?583:456}" y2="0">
@@ -295,12 +303,13 @@ function getRows(){
 }
 function table(){
  let f=$('group').value,q=$('query').value.toLowerCase().trim();
- $('readings').innerHTML=getRows().filter(r=>(f==='all'||r.group===f)&&[r.name,r.device,groups[r.group],r.kind,types[r.kind]].join(' ').toLowerCase().includes(q))
+ $('readings').innerHTML=getRows().filter(r=>(f==='all'||r.group===f)&&translated([r.name,r.device,groups[r.group],r.kind,types[r.kind]].join(' ')).toLowerCase().includes(q))
  .map(r=>`<tr><td>${esc(sensorLabel(r))}<small>${esc(r.device)}</small></td>${r.values.map(v=>'<td>'+esc(v)+'</td>').join('')}</tr>`).join('')||'<tr><td colspan="4">Нет доступных показаний</td></tr>';
 }
 /*TUNING_SCRIPT*/
 /*GPU_ENGINE*/
 /*STRESS_SCRIPT*/
+/*NATIVE_STRESS*/
 function sensorAccess(){
  const {help,driver}=data;
  const missing=!valid(data.cpuTemp)||!valid(data.ramTemp);
@@ -317,7 +326,7 @@ $('getDriver').onclick=()=>send('pawnio');
 $('restart').onclick=()=>send(data.help?.elevate?'elevate':'restart');
 function update(){
  sensorAccess();
- if(page==='stress')stress.refresh();
+ if(page==='stress')nativeStress.active()?nativeStress.refresh():stress.refresh();
  if(page==='home'){cards();disks();network();draw()}
  if($('memory').open)memoryUsage();
  if(page==='sensors')table();
@@ -359,7 +368,7 @@ function accept(d,t=Date.now(),paint=true){
  }
 }
 function navigate(id,group='all'){
- if(page==='stress'&&id!=='stress'){stress.stop('Вы вышли из теста');send('stress-close')}
+ if(page==='stress'&&id!=='stress'){nativeStress.stop();stress.stop('Вы вышли из теста');send('stress-close')}
  if(page!=='stress'&&id==='stress')send('stress-open');
  page=id;hover=null;$('title').textContent={home:'Обзор системы',sensors:'Датчики',tuning:'Разгон',stress:'Стресс-тест',system:'Система'}[id];
  $('monitorActions').hidden=$('uptime').hidden=id==='tuning'||id==='stress';
@@ -369,7 +378,7 @@ function navigate(id,group='all'){
  update();window.scrollTo(0,0);
 }
 function save(){
- const csv=[['Pulse '+(demo?'(демо) ':'')+new Date(points.at(-1).t).toLocaleString('ru-RU')],['Раздел','Устройство','Датчик','Сейчас','Минимум','Максимум'],...getRows().map(r=>[groups[r.group],r.device,sensorLabel(r),...r.values])].map(a=>a.map(v=>'"'+String(v??'').replace(/^[\s]*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"').join(';')).join('\r\n');
+ const csv=[['Pulse '+(demo?'(демо) ':'')+new Date(points.at(-1).t).toLocaleString(language==='en'?'en-US':'ru-RU')],['Раздел','Устройство','Датчик','Сейчас','Минимум','Максимум'],...getRows().map(r=>[groups[r.group],r.device,sensorLabel(r),...r.values])].map(a=>a.map(v=>'"'+translated(String(v??'')).replace(/^[\s]*[=+@-]/,m=>"'"+m).replaceAll('"','""')+'"').join(';')).join('\r\n');
  if(!demo)return send('csv:'+csv);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='Pulse-demo.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
@@ -377,7 +386,7 @@ function schedule(){clearInterval(timer);if(demo&&!paused)timer=setInterval(()=>
 $('pause').title='Приостановить';
 $('pause').onclick=()=>{
  paused=!paused;gap=true;
- if(page==='stress'){stress.stop('Мониторинг приостановлен');stress.refresh()}
+ if(page==='stress'){nativeStress.stop();stress.stop('Мониторинг приостановлен');nativeStress.active()?nativeStress.refresh():stress.refresh()}
  $('pause').innerHTML=icon(paused?'play':'pause');
  $('pause').ariaLabel=$('pause').title=paused?'Продолжить':'Приостановить';
  status(paused?(demo?'Демо · пауза':'Пауза'):(demo?'Деморежим':'Мониторинг'),paused||demo?'var(--demo)':'var(--ok)');
@@ -472,23 +481,24 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.13.2 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.14.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
-  if(payload.type==='fans'){
+  if(payload.type==='load-state'||payload.type==='load-limits')nativeStress.receive(payload);
+  else if(payload.type==='fans'){
    const model=payload.model??'gpu';
    if(model===gpuModel){sheets[model]=payload.rotors;showModel()}
   }
   else if(payload.type==='posters')stress.setPosters(payload);
   else if(payload.type==='background'){background=payload.hidden;renderSnow();root.classList.toggle('background',background);
-   if(background)stress.stop('Окно свёрнуто')}
+   if(background){nativeStress.stop();stress.stop('Окно свёрнуто')}}
   else if(payload.type==='memory-clean')cleanResult(payload);
   else if(payload.type==='tuning-state'){
    tuning.receive(payload);
-   if(!payload.success)stress.stop('Проверьте настройки оборудования');
+   if(!payload.success){nativeStress.stop();stress.stop('Проверьте настройки оборудования')}
    if(!payload.success&&payload.message&&page!=='tuning')showResult($('toast'),payload);
   }
   else if(payload.type==='preferences-error')$('prefMessage').textContent=payload.message;
@@ -496,3 +506,5 @@ if(demo){
  });
  send('ready');
 }else{status('Нет связи','#ff804c');$('notice').hidden=false;$('notice').textContent='Для чтения датчиков откройте Pulse.exe в Windows.'}
+
+/*I18N*/

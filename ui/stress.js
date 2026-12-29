@@ -100,6 +100,7 @@ const stress=(()=>{
  }
  function lock(on){
   start.hidden=on;cancel.hidden=!on;
+  for(const tab of all('#targets button'))tab.disabled=on;
   $('settings').disabled=on;
   for(const b of [...modesBox.children,seconds,resolution])b.disabled=on;
   $('stress').classList.toggle('running',on);
@@ -175,7 +176,7 @@ const stress=(()=>{
   }catch(e){stop(e.message)}
  }
  function begin(){
-  if(run||page!=='stress'||unsafe()){refresh();return}
+  if(run||page!=='stress'||nativeStress.active()||unsafe()){refresh();return}
   const canvas=document.createElement('canvas');
   canvas.width=+resolution.value;canvas.height=canvas.width*9/16;
   let engine;

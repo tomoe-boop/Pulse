@@ -9,7 +9,25 @@ permissions:
   contents: read
 
 jobs:
+  shaders:
+    name: GPU shaders and safety controls (SwiftShader)
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python demo.py
+      - run: python -u tests/stress.py
+
   build:
+    needs: shaders
     name: Test UI and build Windows x64
     if: github.ref == 'refs/heads/dev'
     runs-on: windows-latest
@@ -67,11 +85,11 @@ jobs:
       - name: Generate the demo
         run: python demo.py
 
-      - name: Test the UI
-        run: python test_ui.py
-
-      - name: Test WebGL shaders and stress-test safeguards with SwiftShader
-        run: python tests/stress.py
+      - name: Test the UI and native stress bridge
+        run: |
+          python test_ui.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_ui.py
 
       - name: Check standalone Windows startup
         shell: pwsh

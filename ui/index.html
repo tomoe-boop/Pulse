@@ -62,6 +62,63 @@
 </div>
 </section>
 <section id="stress" hidden>
+ <div id="targets" role="group" aria-label="Устройство">
+  <button data-target="gpu" aria-pressed="true"><i data-i="gpu"></i>GPU</button>
+  <button data-target="cpu" aria-pressed="false"><i data-i="cpu"></i>CPU</button>
+  <button data-target="ram" aria-pressed="false"><i data-i="ram"></i>RAM</button>
+ </div>
+ <div id="nativePanel" hidden>
+  <article class="loadConfig">
+   <h2 id="loadTitle"></h2>
+   <div id="cpuConfig">
+    <div id="cpuModes">
+     <button title="По принципу Prime95 · Small FFTs" data-cpu="fft" aria-pressed="true"><b>Small FFT</b><span>Нагрев · AVX / FMA</span></button>
+     <button title="По принципу OCCT · Mixed" data-cpu="mixed" aria-pressed="false"><b>Mixed</b><span>Сверка результатов</span></button>
+    </div>
+    <div class="row"><label for="loadDuration">Длительность</label><select id="loadDuration">
+     <option value="30">30 сек</option><option value="60" selected>1 мин</option><option value="300">5 мин</option><option value="600">10 мин</option></select></div>
+   </div>
+   <div id="ramConfig" hidden>
+    <div class="row"><label for="loadAmount">Объём ОЗУ</label><div class="amount">
+     <input id="loadAmount" type="number" min="1" max="90" value="80" required>
+     <select id="loadUnit" aria-label="Единицы памяти"><option value="percent">% свободной</option><option value="mb">МБ</option></select></div></div>
+    <small id="freeMemory"></small>
+    <div class="row"><label for="loadCycles">Циклы</label><input id="loadCycles" type="number" min="1" max="50" value="1" required></div>
+    <small>Walking Ones / Zeros · Checkerboard · Xorshift64 · Block Copy</small>
+   </div>
+   <div class="row"><label for="loadThreads">Потоки</label><output id="threadValue" for="loadThreads"></output></div>
+   <input type="range" id="loadThreads" min="1" max="1" value="1">
+   <p class="loadLimit" id="loadLimit"></p>
+   <div id="loadActions"><button id="nativeStart" class="primary"><i data-i="play"></i>Запустить тест</button>
+   <button id="nativeStop" class="primary" hidden><i data-i="stop"></i>Остановить</button>
+   <button id="nativeLog" class="outlined" hidden>Журнал ошибок</button></div>
+   <p role="status" id="loadWarning"></p>
+  </article>
+  <article class="loadMonitor">
+   <div class="testDevice"><h2 id="loadDevice"></h2><div id="loadModel"></div><div id="loadArt"></div></div>
+   <div class="row"><strong id="loadState"></strong><b id="loadElapsed">00:00</b></div>
+   <div class="track"><div id="loadBar"></div></div>
+   <div id="loadStats">
+    <div><span>Температура ЦП</span><strong id="loadHeat">—</strong></div>
+    <div><span id="secondLabel"></span><strong id="loadSecond">—</strong></div>
+    <div><span>Скорость</span><strong id="loadSpeed">—</strong></div>
+    <div><span>Цикл</span><strong id="loadCycle">—</strong></div>
+    <div><span>Этап</span><strong id="loadPattern">—</strong></div>
+    <div><span>Ошибки</span><strong id="loadErrors">0</strong></div>
+   </div>
+   <small id="loadBackend"></small>
+   <code id="loadErrorDetail"></code>
+  </article>
+ </div>
+ <dialog id="loadConfirm" aria-labelledby="loadConfirmTitle">
+  <h2 id="loadConfirmTitle">Запустить нагрузку?</h2>
+  <p id="loadSummary"></p>
+  <p>Сохраните работу. Нагрузка может вызвать нагрев или сбой нестабильной системы. Проверьте охлаждение и не оставляйте ПК без присмотра.</p>
+  <p id="loadCaution"></p>
+  <div class="buttons"><button class="outlined" id="loadCancel" autofocus>Отмена</button><button class="primary" id="loadGo">Запустить</button></div>
+ </dialog>
+ <div id="gpuPanel">
+
  <div id="workloads" role="group" aria-label="Режим нагрузки"></div>
  <div class="testGrid">
   <article class="stage">
@@ -91,7 +148,7 @@
    <div class="testLimits"><i data-i="temp"></i><span id="gpuLimit"></span></div>
   </article>
  </div>
-</section>
+</div></section>
 <dialog id="testConfirm" aria-labelledby="confirmTitle">
  <div class="row"><h2 id="confirmTitle"><i data-i="stress"></i>Запустить нагрузку?</h2></div>
  <b id="testSummary"></b>
@@ -110,10 +167,12 @@
 </div></section>
 </main>
 <dialog id="prefs" aria-labelledby="prefsTitle"><div class="row"><h2 id="prefsTitle"><i data-i="gear"></i>Настройки</h2><button aria-label="Закрыть" class="square" id="close"><i data-i="x"></i></button></div>
+<div class="option"><label for="language">Язык</label><label class="select"><select id="language"><option value="ru">Русский</option><option value="en">English</option></select><i data-i="chevron"></i></label></div>
 <div class="themes">
 <h3>Тема оформления</h3>
 <div id="themes" role="group" aria-label="Тема оформления"></div>
 </div>
+<label class="option" for="glass"><span>Liquid Glass</span><input id="glass" role="switch" type="checkbox"></label>
 <label class="option" for="pixelFont"><span>Шрифт 8-бит</span><input id="pixelFont" role="switch" type="checkbox"></label>
 <section class="gpuOptions"><h3>Вид видеокарты</h3>
 <div id="gpuModels" role="group" aria-label="Вид видеокарты"></div></section>
@@ -123,7 +182,7 @@
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
 <p id="prefMessage" role="status">Настройки сохраняются автоматически.</p>
-<p id="about">Pulse 1.13.2 · LibreHardwareMonitor</p>
+<p id="about">Pulse 1.14.0 · LibreHardwareMonitor</p>
 <div id="removal" hidden>
 <button id="uninstall" class="outlined"><i data-i="trash"></i>Удалить Pulse с ПК</button>
 <p>Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.</p>

@@ -1,0 +1,433 @@
+// Presentation only. Sensor IDs, raw readings, control messages and stored
+// profiles remain independent of the selected language.
+const english=new Map(`Мониторинг компьютера|PC monitor
+Демонстрация|Demo
+По принципу|Inspired by
+потоков|threads
+Ошибка чтения датчиков. Повторяем опрос…|Sensor read error. Retrying…
+Не удалось сохранить настройки. Они будут действовать до закрытия Pulse.|Could not save settings. They will remain active until Pulse exits.
+WebGL 2 недоступен. Проверьте драйвер и аппаратное ускорение WebView2.|WebGL 2 unavailable. Check your driver and WebView2 hardware acceleration.
+Драйвер не смог собрать шейдер теста.|The driver could not compile the shader.
+Разрешение недоступно.|Resolution unavailable.
+Не удалось выделить буфер видеокарты.|GPU buffer allocation failed.
+Ошибка WebGL или потеря связи с видеокартой.|WebGL error or GPU connection lost.
+Предыдущий кадр ещё не завершён.|Previous frame still in progress.
+Не удалось проверить завершение кадра.|Frame verification unavailable.
+Видеокарта не подтвердила кадр.|GPU did not confirm the frame.
+Проверьте доступ службы XTU к смещению напряжения ядра.|Check XTU service access to the core voltage offset.
+Для прямой записи нужны Ryzen Master CLI и ручной режим P0.|Direct control requires Ryzen Master CLI and manual P0 mode.
+Высокая температура или нет показаний датчика.|High temperature or sensor unavailable.
+Сначала повторите сброс. Состояние оборудования не подтверждено.|Reset again first. Hardware state is unconfirmed.
+Проверено настроек|Settings verified
+Все значения совпадают.|All values match.
+Изменений нет.|No changes.
+Подтверждено настроек|Settings confirmed
+Профиль сохранён.|Profile saved.
+Настройки применены, но сохранить профиль не удалось.|Settings applied, but the profile could not be saved.
+Изменения отменены.|Changes cancelled.
+Откат не подтверждён. Повторите сброс и проверьте настройки вручную.|Rollback unconfirmed. Reset again and verify manually.
+Исходные настройки восстановлены. Для кулеров запрошен автоматический режим.|Original settings restored. Automatic fan control requested.
+Защита Pulse вернула исходные параметры защищаемых устройств из-за перегрева или потери показаний.|Pulse restored protected devices due to high temperature or lost readings.
+Только Pulse|Pulse only
+Без изменения|No change
+Изменение|Change
+Обработано приложений|Apps processed
+Приложений|Apps
+дочерних процессов|child processes
+Повторный замер недоступен.|Follow-up reading unavailable.
+Не удалось очистить ОЗУ. Повторите попытку позже.|Could not clean RAM. Try again later.
+демо|demo
+Разделы|Pages
+Обзор системы|System overview
+Обзор|Overview
+Датчики|Sensors
+Разгон|Tuning
+Стресс-тест|Stress test
+Система|System
+Настройки|Settings
+Язык|Language
+Подключение|Connecting
+Мониторинг|Monitoring
+Деморежим|Demo
+Демо|Demo
+Пауза|Paused
+пауза|paused
+Приостановить|Pause
+Продолжить|Resume
+Время работы|Uptime
+Сохранить отчёт|Save report
+Сохранить показания всех датчиков в CSV|Save all readings as CSV
+Очистить ОЗУ|Clean RAM
+Очистка ОЗУ|RAM cleanup
+Занято памяти|Memory used
+Занято на паузе|Used when paused
+Расширенная очистка|Extended cleanup
+Включить фоновые процессы свёрнутых приложений, например вкладки браузера.|Include background processes from minimized apps, such as browser tabs.
+Windows попробует освободить часть памяти Pulse и ваших свёрнутых приложений. Программы останутся открытыми. Эффект временный. При возврате в приложения возможна небольшая задержка.|Windows will try to reclaim memory from Pulse and minimized apps. Apps stay open. The effect is temporary and switching back may take slightly longer.
+Очистка доступна только в приложении Pulse для Windows.|RAM cleanup is available in Pulse for Windows.
+Очистка…|Cleaning…
+Скрыть|Hide
+Закрыть|Close
+Отмена|Cancel
+Все датчики|All sensors
+Процессор (CPU)|Processor (CPU)
+Оперативная память (ОЗУ)|Memory (RAM)
+Процессор|Processor
+Оперативная память|Memory
+Видеокарта|Graphics card
+Накопители|Storage
+Материнская плата|Motherboard
+Сеть|Network
+Датчик ЦП|CPU sensor
+Датчик ОЗУ|RAM sensor
+Датчик|Sensor
+Открыть датчики|Open sensors
+Определяем устройство…|Detecting device…
+Нет данных об устройстве|Device information unavailable
+Нет данных|No data
+Почему нет показаний?|Why is there no reading?
+История показаний|Reading history
+История|History
+Период графика|Chart range
+Сейчас|Now
+Температура|Temperature
+Нагрузка|Load
+Частота|Clock
+Мощность|Power
+Занято|Used
+Свободно|Free
+свободно|free
+Приём|Download
+Отправка|Upload
+Сведения о дисках|Drive details
+Ещё дисков|More drives
+Диск|Drive
+Локальные диски не найдены|No local drives found
+Идёт поиск дисков…|Finding drives…
+Оценка ОС|OS estimate
+Средняя частота|Average clock
+Максимум среди ядер|Peak core clock
+Средняя эффективная частота|Average effective clock
+Средняя эффективная|Average effective
+Средняя частота ядер|Average core clock
+Оценка частоты Windows|Windows clock estimate
+оценка частоты|clock estimate
+средняя по ядрам|core average
+Поиск по датчикам|Search sensors
+Группа датчиков|Sensor group
+Сбросить мин/макс|Reset min/max
+Минимум|Minimum
+Максимум|Maximum
+Нет доступных показаний|No readings available
+Ядро|Core
+Напряжение|Voltage
+Ток|Current
+Вентилятор процессора|CPU fan
+Вентилятор|Fan
+Регулировка|Control
+Скорость|Speed
+Объём|Capacity
+Энергия|Energy
+Занято места|Space used
+Нагрузка ОЗУ|RAM load
+Нагрузка ЦП|CPU load
+Нагрузка ГП|GPU load
+доля занятого времени|busy time
+Управление оборудованием|Hardware controls
+Загрузить профиль|Load profile
+Проверить|Verify
+Для изменения множителя ЦП и параметров ОЗУ в BIOS / UEFI нужна перезагрузка. Pulse не перезагружает ПК автоматически.|Changing the CPU multiplier or RAM settings in BIOS / UEFI requires a restart. Pulse will not restart the PC automatically.
+Проверяем возможности оборудования…|Checking hardware capabilities…
+Запустить от администратора|Run as administrator
+Изменения потребуют подтверждения. Сброс вернёт исходные настройки.|Confirm changes before applying. Reset restores original settings.
+Сбросить по умолчанию|Reset to defaults
+Применить|Apply
+Авто|Auto
+Скорость кулеров|Fan speed
+Частота ядра|Core clock
+Частота памяти|Memory clock
+Лимит температуры|Temperature limit
+Лимит мощности|Power limit
+Скорость кулера|Fan speed
+Рабочая частота|Clock speed
+Макс. состояние ЦП|Max CPU state
+Скорость обдува|Fan speed
+Смещение напряжения|Voltage offset
+Проверить доступ к напряжению|Check voltage access
+Сравнить|Compare
+По данным датчиков|Sensor reading
+Есть изменения|Unsaved changes
+Готово|Ready
+До изменения|Previous
+Демонстрационный профиль|Demo profile
+Текущий компьютер|This PC
+Состояние неизвестно. Повторите сброс.|Unknown state. Try resetting again.
+Не поддерживается|Unsupported
+Нет доступных регуляторов|No available controls
+Доступно|Available
+Проверьте настройки|Check settings
+Настройки активны|Settings active
+Крестик свернёт Pulse в трей. Чтобы вернуть исходные настройки и выйти, откройте меню значка Pulse.|Closing the window minimizes Pulse to the tray. Use its tray menu to restore settings and exit.
+Для ГП, напряжения ЦП и кулеров нужны свежие показания температуры. Пределы и сброс привязаны к началу сеанса. После проверки Pulse сохранит профиль.|GPU, CPU voltage and fans require current temperatures. Limits and reset use session defaults. Pulse saves the profile after verification.
+Проверяем доступ к напряжению…|Checking voltage access…
+Сверяем настройки…|Verifying settings…
+Ждём подтверждения…|Waiting for confirmation…
+Ошибка связи|Connection error
+Профиль загружен|Profile loaded
+Значения совпадают|Values match
+Проверьте значения и нажмите «Применить».|Review values and click Apply.
+Сохранённые значения уже выбраны.|Saved settings already selected.
+применено|applied
+Сброшено|Reset
+Деморежим. Настройки оборудования не меняются.|Demo mode. Hardware settings will remain unchanged.
+Проверяем поддержку…|Checking support…
+Проверка…|Checking…
+Сброс замера|Clear reference
+Зафиксировать текущее напряжение. Сравнивайте при одинаковой нагрузке.|Record current voltage. Compare under the same load.
+Исходный датчик недоступен|Original sensor unavailable
+Было|Before
+Разница|Difference
+По датчику|Sensor
+Настраивается в BIOS / UEFI платы.|Configure in your motherboard BIOS / UEFI.
+Для проверки разъёмов нужны права администратора.|Administrator rights are needed to check headers.
+Не найден однозначно определённый канал PWM с обратной связью.|No unique PWM channel with feedback found.
+Драйвер не предоставляет поддерживаемый регулятор.|The driver does not expose a supported control.
+Процессор не поддерживает ручную настройку Vcore через Ryzen Master.|This CPU does not support manual Vcore through Ryzen Master.
+Процессор не поддерживает настройку напряжения через Intel XTU.|This CPU does not support voltage tuning through Intel XTU.
+Управление недоступно. Поддержка изменения напряжения не подтверждена.|Controls unavailable. Voltage support has not been confirmed.
+Устройство|Device
+Режим нагрузки|Workload
+Нагрузка на процессор|CPU stress test
+Проверка памяти|RAM stress test
+Нагрев|Heat
+Сверка результатов|Error checking
+Длительность|Duration
+Объём ОЗУ|RAM size
+Единицы памяти|Memory units
+свободной|available
+Циклы|Cycles
+Потоки|Threads
+Запустить тест|Start test
+Остановить|Stop
+Журнал ошибок|Error log
+Температура ЦП|CPU temperature
+Температура ОЗУ|RAM temperature
+Цикл|Cycle
+Этап|Pattern
+Ошибки|Errors
+Запустить нагрузку?|Start stress test?
+Сохраните работу. Нагрузка может вызвать нагрев или сбой нестабильной системы. Проверьте охлаждение и не оставляйте ПК без присмотра.|Save your work. Heavy load can cause overheating or crashes on unstable systems. Check cooling and keep the PC under supervision.
+Тест остановится по Esc, при сворачивании, выходе из вкладки, перегреве или потере данных о температуре.|The test stops on Esc, minimizing the window, leaving this tab, overheating or loss of temperature readings.
+Запустить|Start
+Запуск…|Starting…
+Тест идёт|Running
+Завершено|Completed
+Остановлено|Stopped
+Нужны свежие показания температуры ЦП.|A recent CPU temperature reading is required.
+Достигнут предел температуры ЦП.|CPU temperature limit reached.
+Достигнут предел температуры ОЗУ.|RAM temperature limit reached.
+Потерян датчик ОЗУ.|RAM temperature sensor lost.
+Недостаточно свободной памяти. Уменьшите объём.|Not enough free memory. Reduce the size.
+Ошибка вычислений или запуска потока.|Computation or worker startup failed.
+Потеряна связь с окном.|Lost connection to the window.
+Проверьте параметры теста и мониторинг.|Check the test settings and monitoring.
+Достигнут лимит времени.|Time limit reached.
+Датчик ОЗУ недоступен. Контроль нагрева только по ЦП.|RAM temperature unavailable. Only CPU temperature is monitored.
+Предпросмотр. Для запуска откройте Pulse.exe в Windows.|Preview only. Open Pulse.exe on Windows to run this test.
+Возобновите мониторинг, чтобы запустить тест.|Resume monitoring to start the test.
+Предпросмотр|Preview
+Число завершённых рендеров в секунду|Completed frames per second
+Разрешение|Resolution
+Показания за последнюю минуту|Last minute of readings
+Огненный тор|Fire torus
+Непрерывная нагрузка|Continuous load
+Стабильность|Stability
+Плазма|Plasma
+Сверка вычислений|Verify calculations
+3D-бенчмарк|3D benchmark
+Неоновый тоннель|Neon tunnel
+Пролёт и замер FPS|Fly-through and FPS
+Горячая точка|Hotspot
+горячая точка|hotspot
+память|memory
+Автостоп|Auto-stop
+Окно скрыто.|Window hidden.
+Нет прямого показания температуры ГП.|Direct GPU temperature unavailable.
+Невозможно однозначно определить видеокарту для контроля температуры.|Cannot uniquely identify the GPU for thermal monitoring.
+Изменилась видеокарта.|GPU changed.
+Нет свежих показаний датчиков ГП.|No recent GPU readings.
+Температура ГП достигла|GPU temperature reached
+Горячая точка достигла|Hotspot reached
+Видеопамять достигла|VRAM reached
+Потерян датчик горячей точки.|Hotspot sensor lost.
+Потерян датчик видеопамяти.|VRAM sensor lost.
+Сохраните работу перед запуском. Остановить тест можно клавишей Esc.|Save your work before starting. Press Esc to stop.
+ГП не подтвердил кадр за 3 секунды.|GPU did not finish a frame in 3 seconds.
+Результат ГП отличается от расчёта ЦП.|GPU result differs from the CPU reference.
+Недостаточно данных.|Insufficient data.
+WebView2 не подтвердил аппаратный рендеринг на выбранной карте.|WebView2 could not confirm hardware rendering on this GPU.
+Подготовка первого кадра…|Preparing first frame…
+Потеряно соединение с ГП.|Connection to GPU lost.
+Остановлено вручную|Stopped manually
+Вы вышли из теста|Left the test
+Окно свёрнуто|Window minimized
+Мониторинг приостановлен|Monitoring paused
+Проверьте настройки оборудования|Check hardware settings
+проверок|checks
+ошибок|errors
+кадр|frame
+кадра|frames
+кадров|frames
+пик|peak
+Конфигурация|Configuration
+Доступ к датчикам|Sensor access
+Компьютер|Computer
+Операционная система|Operating system
+Версия Windows|Windows version
+Ядра / потоки|Cores / threads
+Видеоадаптер|Graphics adapter
+Модули памяти|Memory modules
+напряжение по SMBIOS|SMBIOS voltage
+Права доступа|Permissions
+Администратор|Administrator
+Обычный пользователь|Standard user
+Драйвер PawnIO|PawnIO driver
+Частота ЦП|CPU clock
+Основной ГП|Primary GPU
+Память|Memory
+Нет показаний|No readings
+Модель не определена|Unknown model
+В конфигурации указаны датчики, с которых Pulse получил температуру. Для ОЗУ показано максимальное текущее значение среди доступных модулей.|Configuration lists the temperature sources. RAM shows the hottest available memory module.
+Если нужен PawnIO, откройте pawnio.eu и нажмите Download Now. Установите официальную подписанную версию, затем перезапустите Pulse. Доступ к драйверу может потребовать прав администратора.|If you need PawnIO, open pawnio.eu and click Download Now. Install the signed release and restart Pulse. Driver access may require administrator privileges.
+Прочерк означает, что нет показания. Некоторые модули памяти не оснащены термодатчиком. При наличии данных Pulse также использует показания запущенных LibreHardwareMonitor и Open Hardware Monitor.|A dash means no reading. Some memory modules lack temperature sensors. Pulse can also read data from running LibreHardwareMonitor and Open Hardware Monitor instances.
+Нужно обновление|Update required
+Доступен|Available
+Нет доступа|Access denied
+Установлен, устройство недоступно|Installed, device unavailable
+Не найден|Not found
+Нет температуры ЦП и ОЗУ|CPU and RAM temperatures unavailable
+Нет температуры ЦП|CPU temperature unavailable
+Нет температуры ОЗУ|RAM temperature unavailable
+Сайт PawnIO|PawnIO website
+Открыть официальный сайт pawnio.eu|Open the official pawnio.eu site
+Перезапустить Pulse|Restart Pulse
+Перезапустить от администратора|Restart as administrator
+При перезапуске история текущего сеанса будет сброшена|Restarting clears the current session history
+Установите официальную подписанную версию PawnIO и перезапустите Pulse. Драйвер нужен для прямого доступа к датчикам.|Install the official signed version of PawnIO and restart Pulse. The driver is required for direct sensor access.
+Windows ограничивает доступ к PawnIO. Перезапустите Pulse от имени администратора.|Windows restricts access to PawnIO. Restart Pulse as administrator.
+Windows не даёт доступ к PawnIO даже с правами администратора. Проверьте установку подписанного драйвера.|Windows denies access even as administrator. Check the signed driver installation.
+PawnIO зарегистрирован, но устройство недоступно. Завершите установку и перезагрузите Windows. Если это не помогло, обновите драйвер.|PawnIO is registered but unavailable. Complete the installation and restart Windows. Update the driver if needed.
+Не удалось проверить состояние PawnIO. Проверьте установку драйвера и перезапустите Pulse.|Cannot check PawnIO. Check the driver installation and restart Pulse.
+PawnIO доступен|PawnIO available
+Перезапустите Pulse, чтобы заново подключить датчики.|Restart Pulse to reconnect sensors.
+Поиск датчиков ОЗУ|Finding RAM sensors
+Подождите несколько секунд, пока Pulse проверяет модули памяти.|Wait while Pulse checks the memory modules.
+Драйвер доступен.|Driver available.
+Процессор или плата не передают температуру ЦП.|CPU temperature not reported by the processor or board.
+У модулей памяти может не быть термодатчика или плата не даёт к нему доступ.|RAM sensors may be missing or inaccessible.
+Тема оформления|Theme
+Графит|Graphite
+Светлая|Light
+Океан|Ocean
+Слива|Plum
+Иней|Frost
+Хвоя|Pine
+Сакура|Sakura
+Янтарь|Amber
+Закат|Sunset
+Аврора|Aurora
+8-бит|8-bit
+Шрифт 8-бит|8-bit font
+Вид видеокарты|GPU design
+Дуэт|Duo
+Трио|Trio
+Ореол|Halo
+Режим OLED|OLED mode
+Падающие снежинки|Falling snow
+Снежинки · включите анимации|Snow requires animations
+Анимации|Animations
+Анимации отключены в системе|Animations disabled by system
+Интервал обновления|Refresh interval
+Единицы температуры|Temperature units
+Настройки сохраняются автоматически.|Settings are saved automatically.
+Настройки действуют до закрытия страницы.|Settings last until this page is closed.
+Удалить Pulse с ПК|Uninstall Pulse
+Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.|Confirmation required. Reports and PawnIO will be kept.
+Демонстрационные данные. Датчики вашего ПК не считываются.|Sample data. Your PC sensors are not being read.
+Нет связи|Disconnected
+Ошибка|Error
+Недоступные устройства|Unavailable devices
+Раздел|Section
+из|of
+ЦП|CPU
+ГП|GPU
+ОЗУ|RAM
+мин|min
+сек|sec
+с|s
+об/мин|RPM
+ГБ/с|GB/s
+ГБ|GB
+МБ|MB
+ГГц|GHz
+МГц|MHz
+Гц|Hz
+Мбит/с|Mbps
+Б/с|B/s
+Вт|W
+мВ|mV
+В|V
+А|A
+нс|ns
+л/ч|L/h
+мВт·ч|mWh
+дБА|dBA`.split('\n').map(line=>line.split('|')));
+const phrases=new RegExp('(?<![а-яёА-ЯЁ])(?:'+[...english.keys()].sort((a,b)=>b.length-a.length)
+ .map(key=>RegExp.escape?RegExp.escape(key):key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![а-яёА-ЯЁ])','gu');
+function translated(value){
+ if(language!=='en'||typeof value!=='string')return value;
+ return value.replace(phrases,key=>english.get(key)).replace(/(\d),(?=\d)/g,'$1.');
+}
+
+// Keep original strings on the node, including labels refreshed by the sensors.
+// Only observe text/label changes while English is active. Never rewrite HTML.
+const originalText=new WeakMap();
+const labels=['title','aria-label','placeholder'];
+function renderLanguage(node){
+ if(node.nodeType===Node.TEXT_NODE){
+  if(node.parentElement?.matches('script,style'))return;
+  const previous=originalText.get(node);
+  const raw=previous?.shown===node.data?previous.raw:node.data;
+  const shown=translated(raw);
+  if(shown!==node.data)node.data=shown;
+  if(shown!==raw)originalText.set(node,{raw,shown});
+  else originalText.delete(node);
+ }else if(node.nodeType===Node.ELEMENT_NODE&&!node.matches('script,style')){
+  const originals=originalText.get(node)||{};
+  for(const key of labels){
+   const value=node.getAttribute(key);
+   if(value==null)continue;
+   const raw=originals[key]?.shown===value?originals[key].raw:value;
+   const shown=translated(raw);
+   if(shown!==value)node.setAttribute(key,shown);
+   if(shown!==raw){originals[key]={raw,shown};originalText.set(node,originals)}
+   else delete originals[key];
+  }
+  for(const child of node.childNodes)renderLanguage(child);
+ }
+}
+const languageUpdates=new MutationObserver(records=>{
+ for(const change of records){
+  if(change.type==='childList'){
+   for(const node of change.addedNodes)if(node.isConnected)renderLanguage(node);
+  }else if(change.target.isConnected)renderLanguage(change.target);
+ }
+});
+function localize(){
+ languageUpdates.disconnect();
+ root.lang=language;
+ renderLanguage(document.body);
+ renderLanguage(document.querySelector('title'));
+ if(language==='en')languageUpdates.observe(document.body,{childList:true,subtree:true,characterData:true,attributeFilter:labels});
+}
+localize();

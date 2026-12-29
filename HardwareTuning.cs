@@ -21,9 +21,9 @@ internal sealed record TuningState(TuningOption[] controls, Dictionary<string,st
     public string type => "tuning-state";
     public string voltageTool => CpuVoltage.Tool(machine.Split('·')[0]);
     internal bool Active => controls.Any(c => c.active);
-    internal string? Describe(string command)
+    internal string? Describe(string command, bool english=false)
     {
-        if (command == "reset") return Active ? "Вернуть исходные значения и автоматическое управление кулерами?" : null;
+        if (command == "reset") return Active ? (english ? "Restore original settings and automatic fan control?" : "Вернуть исходные значения и автоматическое управление кулерами?") : null;
         var values = HardwareTuning.Parse(command);
         if (values == null) return null;
         var lines = new List<string>();
@@ -31,7 +31,19 @@ internal sealed record TuningState(TuningOption[] controls, Dictionary<string,st
         {
             var c = controls.SingleOrDefault(x => x.id == id);
             if (c == null || n < c.min || n > c.max || (n - c.min) % c.step != 0) return null;
+            if(english)
+            {
+                static string Display(string v) => v.Replace("Авто","Auto").Replace("МГц","MHz").Replace("Вт","W").Replace(" В"," V").Replace(',','.');
+                lines.Add($"{id} ({c.source})\n{Display(c.Format(c.current))} → {Display(c.Format(n))}");
+                continue;
+            }
             lines.Add($"{c.label} ({c.source})\n{c.Format(c.current)} → {c.Format(n)}");
+        }
+        if(english)
+        {
+            if(values.ContainsKey("cpuVoltage"))
+                lines.Add("Undervolting may cause crashes and data loss. Voltage depends on load. Do not run other tuning tools.");
+            return string.Join("\n\n", lines)+"\n\nSave your work. Changes may cause overheating, crashes and data loss. Closing the window minimizes Pulse to the tray. On exit Pulse will try to restore settings. Changes can persist after a crash.\n\nApply?";
         }
         if (values.ContainsKey("cpuVoltage"))
             lines.Add("Снижение напряжения может вызвать зависание или потерю данных. Проверяется параметр контроллера, фактическое напряжение меняется с нагрузкой. Не запускайте другие программы настройки ЦП.");

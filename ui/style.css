@@ -640,9 +640,75 @@ html[data-theme=pixel] .brand:before{content:">_";font:26px PulsePixel,monospace
 html:not([data-theme=pixel]) #gpuModels button{border-radius:11px}
 .gpuPreview{position:relative;width:100%;height:68px}
 .gpuPreview img,.gpuPreview svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.duoLights,.haloLights{color:var(--accent);filter:drop-shadow(0 0 6px currentColor)}
+.duoLights,.trioLights,.haloLights{color:var(--accent);filter:drop-shadow(0 0 6px currentColor)}
 html:not([data-gpu-model=gpu]) .gpuArt .duoLights,
+html:not([data-gpu-model=trio]) .gpuArt .trioLights,
 html:not([data-gpu-model=halo]) .gpuArt .haloLights{display:none}
 #gpuModels button:hover{background:var(--btn)}
 #gpuModels [aria-pressed=true]{color:var(--accent);border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
 .preview[data-theme=pixel],.preview[data-theme=pixel] span{border-radius:0}
+
+/* Device selector and native stress controls */
+#targets{display:flex;width:fit-content;gap:4px;padding:4px;background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:var(--gap)}
+#targets button{padding:10px 24px;color:var(--muted);font-weight:750;border-radius:10px}
+#targets [aria-pressed=true]{color:var(--ink);background:var(--accent)}
+#stress.running #targets{display:none}
+#nativePanel{display:grid;grid-template-columns:1fr 1.15fr;gap:var(--gap)}
+#nativePanel article{min-width:0}
+#nativePanel .row{margin-top:22px;gap:10px}
+#nativePanel small,.loadLimit,#loadWarning,#loadModel,#loadStats span{display:block;color:var(--muted);line-height:1.55;font-size:13px}
+#nativePanel small,.loadLimit,#loadWarning{margin-top:12px}
+#cpuModes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+#cpuModes button{align-items:flex-start;text-align:left;white-space:normal;flex-direction:column;border:1px solid var(--edge);background:var(--btn);border-radius:13px;padding:16px}
+#cpuModes button[aria-pressed=true]{border-color:var(--color);background:color-mix(in srgb,var(--color) 9%,var(--card))}
+#cpuModes b{font-size:18px}
+#cpuModes span{font-size:12px;color:var(--soft)}
+#nativePanel select,#nativePanel input[type=number]{font:inherit;color:var(--text);background:var(--btn);border:1px solid var(--edge);height:40px;padding:0 10px;border-radius:9px;appearance:auto;width:auto}
+#nativePanel input[type=number]{width:88px}
+.amount,#loadActions{display:flex;gap:8px;flex-wrap:wrap}
+#loadThreads{width:100%;margin:16px 0 0;accent-color:var(--color);cursor:pointer}
+#threadValue,#loadState,#loadElapsed{color:var(--color);font-weight:750}
+#loadActions{margin-top:21px}
+#nativeStop{background:var(--danger)}
+#nativePanel .loadMonitor{background:radial-gradient(ellipse at 98% 0,color-mix(in srgb,var(--color) 13%,transparent),transparent 58%),var(--card)}
+#loadModel{width:65%;margin-top:8px;overflow-wrap:anywhere}
+#loadStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 10px;margin:26px 0}
+#loadStats strong{display:block;margin-top:6px;overflow-wrap:anywhere;font-size:clamp(16px,1.58vw,24px)}
+#loadStats .hasErrors,#loadErrorDetail{color:var(--danger)}
+#loadErrorDetail{display:block;overflow-wrap:anywhere;margin-top:8px}
+#loadBar{background:var(--color)}
+#loadConfirm p{font-size:14px;line-height:1.6;color:var(--soft);margin:16px 0}
+@media(max-width:900px){
+ #nativePanel{grid-template-columns:1fr}
+ #loadStats{margin:18px 0}
+ #nativePanel.working .loadMonitor{grid-row:1}
+ #nativePanel.working #loadActions{position:fixed;bottom:0;left:0;right:0;padding:12px;background:var(--header);z-index:6;justify-content:center}
+ #nativePanel.working{padding-bottom:72px}
+ #nativePanel.working .loadConfig{animation:none}
+}
+@media(max-width:550px){
+ #targets{width:100%}#targets button{flex:1;padding:8px 0}
+ #nativePanel .row{flex-wrap:wrap}
+ #loadStats{grid-template-columns:1fr 1fr}
+ #cpuModes button{padding:10px}
+ #loadStats span,#nativePanel small{font-size:12px}
+}
+
+/* Translucent surfaces inherit the current palette. OLED keeps a black canvas. */
+html[data-glass=on]{--pane:color-mix(in srgb,var(--card) 69%,transparent);--rim:color-mix(in srgb,var(--text) 20%,transparent)}
+html[data-glass=on][data-oled=off] body{
+ min-height:100vh;background-attachment:fixed;
+ background-image:radial-gradient(ellipse at 6% 9%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 46%),
+ radial-gradient(ellipse at 98% 42%,color-mix(in srgb,var(--gpu) 26%,transparent),transparent 50%),
+ radial-gradient(ellipse at 35% 110%,color-mix(in srgb,var(--ram) 19%,transparent),transparent 50%)
+}
+html[data-glass=on] body :is(article,dialog,header,#targets,#workloads button,#nativePanel .loadMonitor){
+ background:linear-gradient(135deg,#ffffff12,transparent 42%,#ffffff06),var(--pane);
+ backdrop-filter:blur(19px) saturate(145%);border-color:var(--rim);
+ box-shadow:inset 0 1px 0 #ffffff28,inset 1px 0 0 #ffffff0f,0 10px 30px #0001
+}
+html[data-glass=on] body dialog{--pane:color-mix(in srgb,var(--card) 89%,transparent)}
+html[data-glass=on] body #workloads button[aria-pressed=true]{border-color:var(--accent)}
+html[data-glass=on] body :is(.outlined,.square,.select,.toggle){background:color-mix(in srgb,var(--btn) 74%,transparent);box-shadow:inset 0 1px #ffffff18}
+html[data-glass=on] #stress.running .stage,html[data-glass=on] #nativePanel.working .loadConfig{backdrop-filter:none}
+html[data-glass=on][data-oled=on] body :is(header,article,.component,.tuneCard,#nativePanel .loadMonitor,#prefs){background:#000}

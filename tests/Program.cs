@@ -12,6 +12,7 @@ if (args is ["--pulse-test-child"])
     return;
 }
 #endif
+StressChecks.Run();
 int checks = 0;
 void Check(bool ok, string description)
 {
@@ -113,7 +114,7 @@ Check(MemoryCleaner.Summary(300, null, 2, false).Contains("недоступен"
 #if WINDOWS
 foreach (var model in new[] { "gpu", "trio", "halo" })
 {
-    var look = new Preferences(GpuModel: model, PixelFont: true);
+    var look = new Preferences(GpuModel: model, PixelFont: true, Glass: true, Language: "en");
     Check(Preferences.Parse(look.ToJson()) == look, "Restore appearance " + model);
 }
 Check(Preferences.Parse("{}")?.GpuModel == "gpu", "Legacy GPU artwork");

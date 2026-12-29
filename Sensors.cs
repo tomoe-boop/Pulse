@@ -11,6 +11,7 @@ record Volume(string name, double used, double total);
 
 sealed class Sensors : ISensorSource
 {
+    internal Action<HeatSample>? HeatChanged { get; init; }
     readonly Computer computer = new();
     readonly Dictionary<string, string> info = new();
     readonly Dictionary<string, (long down, long up)> prevNet = new();
@@ -273,6 +274,7 @@ sealed class Sensors : ISensorSource
     }
     public object Read(bool safetyOnly = false)
     {
+        long loadStamp=Environment.TickCount64;
         long gpuStamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         thermalSample = Environment.TickCount64;
         temperatures.Clear();
@@ -311,6 +313,7 @@ sealed class Sensors : ISensorSource
         var ramSensor = Temperatures.Ram(rows);
         var cpuTemp = cpuSensor?.value;
         var ramTemp = ramSensor?.value;
+        HeatChanged?.Invoke(new HeatSample(Temperatures.HottestCpu(c) ?? cpuTemp, ramTemp, loadStamp));
         long now = Environment.TickCount64;
         if (now >= nextCheck)
         {

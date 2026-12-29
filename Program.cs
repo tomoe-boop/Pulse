@@ -32,7 +32,7 @@ static class Program
     }
 }
 
-sealed class Dashboard : CaptionForm
+sealed partial class Dashboard : CaptionForm
 {
     WebView2? browser;
     BasicView? basic;
@@ -68,7 +68,7 @@ sealed class Dashboard : CaptionForm
         monitor = new MonitoringService(Send,state =>
         {
             if (!stop.IsCancellationRequested) BeginInvoke(() => ShowTuning(state));
-        },()=>new Sensors());
+        },()=>new Sensors { HeatChanged = sample => heat=sample });
         monitor.SetRate(preferences.Rate);
         VisibleChanged += (_,_) => BackgroundChanged();
         Resize += (_,_) => BackgroundChanged();
@@ -99,6 +99,7 @@ sealed class Dashboard : CaptionForm
         if (exiting) return;
         bool next = !Visible || WindowState == FormWindowState.Minimized;
         if (next == background) return;
+        if(next) load?.Stop("hidden");
         background = next;
         monitor.Hide(next);
         try
@@ -135,7 +136,8 @@ sealed class Dashboard : CaptionForm
         static string Read(string name) => Encoding.UTF8.GetString(Resource(name));
         var page = Read("index.html").Replace("/*STYLE*/", Read("style.css")).Replace("/*SCRIPT*/", Read("app.js"))
             .Replace("/*TUNING_SCRIPT*/", Read("tuning.js"))
-            .Replace("/*GPU_ENGINE*/", Read("gpu-engine.js")).Replace("/*STRESS_SCRIPT*/", Read("stress.js"));
+            .Replace("/*GPU_ENGINE*/", Read("gpu-engine.js")).Replace("/*STRESS_SCRIPT*/", Read("stress.js"))
+            .Replace("/*NATIVE_STRESS*/",Read("native-stress.js")).Replace("/*I18N*/",Read("i18n.js"));
         foreach (var name in new[] { "cpu", "gpu", "ram", "trio", "halo" })
             page = page.Replace("@@" + name + ".webp@@", Webp(name));
         foreach (var name in new[] { "rotors", "trioFans", "haloFans", "fur", "compute", "scene" })
@@ -199,6 +201,7 @@ sealed class Dashboard : CaptionForm
                 firstNavigation = false;
             };
             web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            web.ProcessFailed += (_,_) => load?.Stop("disconnected");
             web.WebMessageReceived += (_, e) =>
             {
                 var message = e.TryGetWebMessageAsString();
@@ -206,21 +209,26 @@ sealed class Dashboard : CaptionForm
                 {
                     case "ready":
                         if (reader != null) break;
-                        Text = "Pulse — Мониторинг компьютера";
+                        Text = preferences.Language=="en" ? "Pulse — PC monitor" : "Pulse — Мониторинг компьютера";
                         reader = Task.Run(() => monitor.Run(stop.Token));
                         _ = SendArtworkAsync(false,preferences.GpuModel);
                         break;
                     case "stress-posters": _ = SendArtworkAsync(true); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
-                    case "stress-open": stressPage = true; monitor.SetRate(1000); break;
-                    case "stress-close": stressPage = false; monitor.SetRate(preferences.Rate); break;
-                    case "pause": monitor.Pause(true); break;
+                    case "load-stop": load?.Stop("stopped"); break;
+                    case "load-log": SaveLoadLog(); break;
+                    case "load-alive": Interlocked.Exchange(ref lastContact,Environment.TickCount64); break;
+                    case string request when request.StartsWith("load-start:",StringComparison.Ordinal) && request.Length<=512:
+                        BeginLoad(request[11..]); break;
+                    case "stress-open": LoadLimits(); stressPage = true; monitor.SetRate(1000); break;
+                    case "stress-close": load?.Stop("stopped"); stressPage = false; monitor.SetRate(preferences.Rate); break;
+                    case "pause": monitorPaused=true;load?.Stop("stopped");monitor.Pause(true); break;
                     case "voltage-probe": BeginInvoke(() => RequestTuning("voltage-probe")); break;
                     case "voltage-tool": BeginInvoke(OpenVoltageTool); break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
                     case "restart": BeginInvoke(() => Restart(false)); break;
                     case "elevate": BeginInvoke(() => Restart(true)); break;
-                    case "resume": monitor.Pause(false); break;
+                    case "resume": monitorPaused=false;monitor.Pause(false); break;
                     case "clean-memory-expanded": BeginInvoke(async () => await CleanMemoryAsync(false,true)); break;
                     case "clean-memory": BeginInvoke(async () => await CleanMemoryAsync(false)); break;
                     case "tuning-verify": BeginInvoke(() => RequestTuning("verify")); break;
@@ -278,6 +286,8 @@ sealed class Dashboard : CaptionForm
             ApplyCaption(next.WindowTheme);
         if (!stressPage && next.Rate != preferences.Rate) monitor.SetRate(next.Rate);
         if (next.GpuModel != preferences.GpuModel) _ = SendArtworkAsync(false,next.GpuModel);
+        if (next.Language!=preferences.Language && basic==null)
+            Text=next.Language=="en" ? "Pulse — PC monitor" : "Pulse — Мониторинг компьютера";
         preferences = next;
         if (next.Save()) return;
         const string message = "Не удалось сохранить настройки. Они будут действовать до закрытия Pulse.";
@@ -287,7 +297,7 @@ sealed class Dashboard : CaptionForm
 
     async Task CleanMemoryAsync(bool fromBasic, bool expanded = false)
     {
-        if (cleaning || exiting || restarting) return;
+        if (load!=null || cleaning || exiting || restarting) return;
         // The WebView has its own confirmation dialog. In basic mode use the native equivalent.
         if (fromBasic && MessageBox.Show(this,
                 "Запросить у Windows очистку памяти Pulse, ваших свёрнутых приложений и их фоновых процессов? Программы останутся открытыми. " +
@@ -319,7 +329,8 @@ sealed class Dashboard : CaptionForm
         const string text = "Pulse закроется. Будут удалены приложение, его ярлыки, локальные данные и кэш. " +
             "Удаление скачанных копий нужно подтвердить отдельно.\n\n" +
             "Ваши отчёты, драйвер PawnIO и WebView2 Runtime сохранятся.\n\nПродолжить?";
-        if (MessageBox.Show(this, text, "Удалить Pulse с ПК?", MessageBoxButtons.YesNo,
+        bool english = preferences.Language=="en";
+        if (MessageBox.Show(this, english ? "Pulse will close. Remove the app, shortcuts, settings and cache? Downloaded copies require separate confirmation. Reports, PawnIO and WebView2 will be kept." : text, english ? "Uninstall Pulse?" : "Удалить Pulse с ПК?", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         try
         {
@@ -338,7 +349,7 @@ sealed class Dashboard : CaptionForm
 
     void OpenVoltageTool()
     {
-        if (exiting || pending || tuningState == null) return;
+        if (load!=null || exiting || pending || tuningState == null) return;
         string tool = tuningState.voltageTool;
         if (tool.Length == 0) return;
         if (tuningState.Active)
@@ -448,6 +459,7 @@ sealed class Dashboard : CaptionForm
     {
         if (exiting) return;
         state = state with { canElevate = !isAdmin };
+        if(!state.success) load?.Stop("stopped");
         tuningState = state;
         pending = false;
         tray.Update(state);
@@ -462,7 +474,7 @@ sealed class Dashboard : CaptionForm
 
     void RequestTuning(string command)
     {
-        if (exiting || pending || tuningState == null) return;
+        if (load!=null || exiting || pending || tuningState == null) return;
         var state = tuningState;
         if (command is "verify" or "voltage-probe")
         {
@@ -470,14 +482,14 @@ sealed class Dashboard : CaptionForm
             monitor.Submit(command);
             return;
         }
-        var prompt = state.Describe(command);
+        var prompt = state.Describe(command,preferences.Language=="en");
         if (prompt == null)
         {
             ShowTuning(state with { message = "Проверьте значения.", success = false });
             return;
         }
         pending = true;
-        var reply = MessageBox.Show(this,prompt,"Pulse — Разгон",MessageBoxButtons.YesNo,
+        var reply = MessageBox.Show(this,prompt,preferences.Language=="en" ? "Pulse — Tuning" : "Pulse — Разгон",MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
         if (exiting || tuningState != state) return;
         if (reply != DialogResult.Yes)
@@ -501,11 +513,13 @@ sealed class Dashboard : CaptionForm
     async void ClosingDashboard(object? sender, FormClosingEventArgs e)
     {
         if (closingComplete) return;
+        load?.Stop("stopped");
         // Never veto Windows sign-out just to keep the tray session alive.
         if (e.CloseReason == CloseReason.WindowsShutDown)
         {
             exiting = true;
             stop.Cancel();
+            loadTask?.Wait(TimeSpan.FromSeconds(2));
             reader?.Wait(TimeSpan.FromSeconds(3));
             return;
         }
@@ -516,6 +530,7 @@ sealed class Dashboard : CaptionForm
         stop.Cancel();
         Hide();
         await Task.Yield();
+        if(loadTask!=null) await loadTask;
         if (reader != null)
         {
             if (pending || ownsTuning) await reader;

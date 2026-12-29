@@ -1,5 +1,6 @@
 """Run shaders on a software adapter and exercise the WebView2 controller with test telemetry."""
 import base64
+import os
 from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
@@ -21,8 +22,42 @@ print('Initial document size', len(native.encode('utf-16-le')))
 native = native.replace('failIfMajorPerformanceCaveat:true', 'failIfMajorPerformanceCaveat:false')
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=which('chromium'),
+    browser = pw.chromium.launch(executable_path=None if os.getenv('GITHUB_ACTIONS') else which('chromium'),
         args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+    # Compile and draw in isolation, without the dashboard's charts and animations.
+    shader = browser.new_page()
+    shader.add_script_tag(content=(root/'ui/gpu-engine.js').read_text('utf-8').replace(
+        'failIfMajorPerformanceCaveat:true','failIfMajorPerformanceCaveat:false'))
+    for mode in ['fur', 'compute', 'scene', 'fault']:
+        counts, colors = shader.evaluate("""async mode=>{
+          const c=document.createElement('canvas');c.width=192;c.height=108;
+          const e=GpuEngine.create(c,mode==='fault'?'compute':mode);
+          if(!/swiftshader/i.test(e.renderer))throw Error('Software adapter required');
+          e.prepare();e.submit(1.3,25,true,mode==="fur"?1:2);
+          const gl=c.getContext('webgl2');
+          if(mode==='fault'){
+            const read=gl.readPixels.bind(gl);
+            gl.readPixels=(...args)=>{read(...args);args.at(-1)[0]^=1};
+          }
+          // Read before yielding. The compositor may recycle a non-preserved
+          // drawing buffer on the very next turn. This also flushes SwiftShader.
+          const bytes=new Uint8Array(c.width*c.height*4);
+          const start=performance.now();
+          gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+          let result;
+          while(!(result=e.complete())){
+            if(gl.isContextLost() || performance.now()-start>60000)
+              throw Error(mode+' fence timeout: '+e.renderer+', GL '+gl.getError()+', lost='+gl.isContextLost());
+            await new Promise(r=>setTimeout(r,10));
+          }
+          e.dispose();return [result,new Set(bytes).size];
+        }""", mode)
+        assert colors > 60, (mode, colors)
+        assert counts['checked'] == (256 if mode in ['compute', 'fault'] else 0), counts
+        assert counts['errors'] == (1 if mode == 'fault' else 0), counts
+        print(mode, counts, colors)
+
+    shader.close()
     page = browser.new_page(viewport={'width': 1024, 'height': 720})
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -37,31 +72,6 @@ with sync_playwright() as pw:
     page.evaluate('rotors=>postSample({type:"fans",model:"trio",rotors})',art.pop('trioFans'))
     assert page.get_attribute('#gpu .rotorSheet','href')
     page.click('#close')
-    for mode in ['fur', 'compute', 'scene', 'fault']:
-        counts, colors = page.evaluate("""async mode=>{
-          const c=document.createElement('canvas');c.width=192;c.height=108;
-          const e=GpuEngine.create(c,mode==='fault'?'compute':mode);
-          if(!/swiftshader/i.test(e.renderer))throw Error('Software adapter required');
-          e.prepare();e.submit(1.3,25,true,2);
-          const gl=c.getContext('webgl2');
-          if(mode==='fault'){
-            const read=gl.readPixels.bind(gl);
-            gl.readPixels=(...args)=>{read(...args);args.at(-1)[0]^=1};
-          }
-          let result;const start=performance.now();
-          while(!(result=e.complete())){
-            if(performance.now()-start>20000)throw Error('Timeout waiting for '+mode);
-            await new Promise(r=>setTimeout(r,10));
-          }
-          const bytes=new Uint8Array(c.width*c.height*4);
-          gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
-          e.dispose();return [result,new Set(bytes).size];
-        }""", mode)
-        assert colors > 60, (mode, colors)
-        assert counts['checked'] == (256 if mode in ['compute', 'fault'] else 0), counts
-        assert counts['errors'] == (1 if mode == 'fault' else 0), counts
-        print(mode, counts, colors)
-
     page.emulate_media(reduced_motion='no-preference')
     assert page.evaluate('''() => ['#gpu .rotorSheet','#ram .ledStrip'].every(selector =>
         document.querySelector(selector).getAnimations().some(a=>a.playState==='running'))''')

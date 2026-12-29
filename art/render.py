@@ -84,7 +84,7 @@ def graphics(model):
  black=mat((.005,.006,.009),.65,.36)
  rim=mat((.09,.106,.13),.8,.22)
  carbon=mat((.015,.018,.024),.52,.38)
- light=mat((.07,1,.24) if triple else (.74,.86,1),.2,.25,2.1)
+ light=mat((.74,.86,1),.2,.25,2.1)
  box(0,0,-.32,width,2.19,.1,black,.04)
  box(-edge+2.14,-1.17,-.27,2.7,.3,.061,blk)
  for i in range(38):box(-edge+.87+i*.069,-1.245,-.231,.049,.166,.024,gold,.002)
@@ -97,7 +97,7 @@ def graphics(model):
  if not triple:
   box(0,-1.14,.235,3.54,.034,.081,iron,.014)
  else:
-  box(.52,-1.14,.214,2.4,.035,.038,light,.012)
+  box(.52,-1.14,.214,2.4,.035,.038,iron,.012)
  blades=[]
  for x in ([-2.31,0,2.31] if triple else [-1.25,1.25]):
   for r,m,h in [(1.086,rim,.395),(1.05,carbon,.415),(.975,black,.428),(.929,blk,.433)]:
@@ -125,7 +125,7 @@ def graphics(model):
   if triple:
    for j in (-1,1):
     for k in range(3):
-     box(sign*(1.15+.134*(k-1)),j*.835,.415,.066,.519,.058,light if k==1 else rim,.021,.34*j)
+     box(sign*(1.15+.134*(k-1)),j*.835,.415,.066,.519,.058,iron if k==1 else rim,.021,.34*j)
   elif halo:
    for j in (-1,1):
     box(.166*sign,j*.727,.424,.095,.786,.08,steel,.026,sign*j*.37)
@@ -155,6 +155,7 @@ def graphics(model):
   b.ops.render.render(write_still=True)
 
 for model in ('gpu','trio','halo'):
+ if '--trio' in sys.argv and model!='trio':continue
  if "--duo" not in sys.argv or model=="gpu":graphics(model)
 if rotors or '--gpu-only' in sys.argv:sys.exit(0)
 # Black anodised DIMMs. The UI animates just the two diffusers.
