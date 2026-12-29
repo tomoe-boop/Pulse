@@ -271,15 +271,20 @@ internal static class NvidiaTuning
                 if (mode != 0) return null;
             }
             Read();
+            uint automaticFloor = 0;
             void Write(int n)
             {
                 if (n <= auto || n > max) throw new InvalidOperationException("Неверная скорость.");
                 if (Read() == auto)
+                {
+                    automaticFloor = 0;
                     for (uint i = 0; i < count; ++i)
                     {
                         Check(target(device,i,out var speed));
-                        if (n < speed) throw new InvalidOperationException("Нельзя снизить автоматическую скорость.");
+                        automaticFloor = Math.Max(automaticFloor,speed);
                     }
+                }
+                if (n < automaticFloor) throw new InvalidOperationException("Нельзя снизить автоматическую скорость.");
                 for (uint i = 0; i < count; ++i) Check(set(device,i,(uint)n));
             }
             void Restore()

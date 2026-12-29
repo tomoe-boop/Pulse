@@ -102,15 +102,27 @@ function cards(){
   $('legend').querySelector('[data-line="'+k+'"] b').textContent=metric==='Load'?val(load,'%'):val(t,'°'+unit);
   child('.load b').textContent=val(load,'%');
   child('.meter span').style.width=pct(load)+'%';
-  child('.stats').innerHTML=k==='ram'?stat('pie','Занято',val(data.used,'ГБ',1))+stat('ram','Свободно',val(valid(data.total)?data.total-data.used:null,'ГБ',1)):
-    stat('wave','Частота',val(valid(data[k+'Clock'])?data[k+'Clock']/1000:null,'ГГц',2))+stat('bolt','Мощность',val(data[k+'Power'],'Вт'));
+  const clockLabel=k!=='cpu'?'Частота':data.estimatedClock?'Оценка ОС':'Средняя частота';
+  const markup=k==='ram'?stat('pie','Занято',val(data.used,'ГБ',1))+stat('ram','Свободно',val(valid(data.total)?data.total-data.used:null,'ГБ',1)):
+    stat('wave',clockLabel,val(valid(data[k+'Clock'])?data[k+'Clock']/1000:null,'ГГц',2))+stat('bolt','Мощность',val(data[k+'Power'],'Вт'));
+  const box=child('.stats');
+  if(box.dataset.markup!==markup){box.innerHTML=markup;box.dataset.markup=markup}
+  if(k==='cpu'){
+   child('.load').title=data.info?.['Нагрузка ЦП']||'';
+   box.firstElementChild.title=[data.info?.['Частота ЦП'],valid(data.cpuPeak)?'Максимум среди ядер — '+val(data.cpuPeak,'МГц'):'',
+    valid(data.cpuEffective)?'Средняя эффективная — '+val(data.cpuEffective,'МГц'):''].filter(Boolean).join('\n');
+  }
  }
 }
 const volume=v=>`<div class="volume"><div class="row"><b>Диск ${esc(v.name)}</b><span>${fmt(v.used)} из ${fmt(v.total)} ГБ</span></div><div class="track"><div style="width:${pct(v.used/v.total*100)}%"></div></div></div>`;
 function disks(){
  const list=(data.volumes||[]).map(volume),empty=data.rows?'<p>Локальные диски не найдены</p>':'<p>Идёт поиск дисков…</p>';
- $('volumes').innerHTML=list.slice(0,2).join('')||empty;
- $('disks').innerHTML=list.join('')||empty;
+ const volumes=list.join('')||empty;
+ if($('disks').dataset.markup!==volumes){
+  $('volumes').innerHTML=list.slice(0,2).join('')||empty;
+  $('disks').innerHTML=volumes;
+  $('disks').dataset.markup=volumes;
+ }
  $('allDisks').title=list.length>2?'Ещё дисков — '+(list.length-2):'Сведения о дисках';
 }
 function network(){
@@ -229,7 +241,11 @@ function accept(d,t=Date.now(),paint=true){
  if(paused)return;
  $('notice').hidden=!d.error&&!d.failures?.length;
  $('notice').textContent=d.error||(d.failures?.length?'Недоступные устройства — '+d.failures.join(', '):'');
- if(d.error){status('Ошибка','var(--danger)');gap=true;return}
+ if(d.error){
+  status('Ошибка','var(--danger)');gap=true;
+  data={cpuName:data.cpuName,gpuName:data.gpuName,ramName:data.ramName,rows:[]};
+  $('export').disabled=true;update();return;
+ }
  data=d;
  let p={t,down:d.down,up:d.up,gap:gap||t-points.at(-1)?.t>rate*2+1500};
  gap=false;
@@ -273,19 +289,22 @@ function memoryUsage(){
  $('memoryUsage').textContent=valid(data.used)&&valid(data.total)?fmt(data.used,1)+' из '+fmt(data.total,1)+' ГБ':'—';
  $('memoryMeter').style.width=pct(data.ramLoad)+'%';
 }
-function cleanResult({success,message}){
- cleaning=false;
- $('clean').disabled=false;
- $('clean').removeAttribute('aria-busy');
- const output=$('memory').open?$('memoryResult'):$('toast');
+function showResult(output,{success,message}){
  output.hidden=false;
  output.dataset.success=String(success);
  output.textContent=message;
  if(output===$('toast')){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>output.hidden=true,7500);
- }else{
-  $('memoryHint').hidden=true;
+ }
+}
+function cleanResult(result){
+ cleaning=false;
+ $('clean').disabled=false;
+ $('clean').removeAttribute('aria-busy');
+ showResult($('memory').open?$('memoryResult'):$('toast'),result);
+ if($('memory').open){
+  $('memoryScope').hidden=$('memoryHint').hidden=true;
   $('confirmClean').hidden=true;
   $('cancelClean').textContent='Закрыть';
   $('cancelClean').focus();
@@ -297,6 +316,8 @@ $('clean').onclick=()=>{
  $('memoryResult').hidden=!!host;
  $('memoryResult').removeAttribute('data-success');
  $('memoryResult').textContent=host?'':'Очистка доступна только в приложении Pulse для Windows.';
+ $('memoryScope').hidden=!host;
+ $('expandedClean').disabled=false;
  $('memoryHint').hidden=false;
  $('cancelClean').textContent=host?'Отмена':'Закрыть';
  $('confirmClean').hidden=!host;
@@ -313,7 +334,8 @@ $('confirmClean').onclick=()=>{
  $('clean').setAttribute('aria-busy','true');
  $('confirmClean').innerHTML=icon('spin')+'Очистка…';
  $('cancelClean').textContent='Скрыть';
- send('clean-memory');
+ $('expandedClean').disabled=true;
+ send($('expandedClean').checked?'clean-memory-expanded':'clean-memory');
 };
 if(host&&document.body.hasAttribute('data-installed')){
  $('removal').hidden=false;
@@ -346,14 +368,17 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.6.3 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.7.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
   if(payload.type==='memory-clean')cleanResult(payload);
-  else if(payload.type==='tuning-state')tuning.receive(payload);
+  else if(payload.type==='tuning-state'){
+   tuning.receive(payload);
+   if(!payload.success&&payload.message&&page!=='tuning')showResult($('toast'),payload);
+  }
   else if(payload.type==='preferences-error')$('prefMessage').textContent=payload.message;
   else accept(payload);
  });

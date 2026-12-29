@@ -9,13 +9,19 @@ namespace Pulse;
 
 record Volume(string name, double used, double total);
 
-class Sensors : IDisposable
+sealed class Sensors : ISensorSource
 {
     readonly Computer computer = new();
     readonly Dictionary<string, string> info = new();
     readonly Dictionary<string, (long down, long up)> prevNet = new();
     long lastTime;
-    ulong lastIdle, lastTotal;
+    readonly WindowsCpu processor = new();
+    readonly Dictionary<string,long> retryAt = [];
+    readonly List<Volume> volumes = [];
+    long nextVolumes;
+    long thermalSample;
+    IHardware? controlledGpu, currentGpu;
+    public void Resume() { processor.Reset(); prevNet.Clear(); }
     string cpuName = "Центральный процессор", gpuName = "Видеокарта не найдена", ramName = "Физическая память";
     readonly List<string> errors = [];
     string? gpuId;
@@ -49,19 +55,7 @@ class Sensors : IDisposable
     }
     [DllImport("kernel32.dll")]
     static extern bool GlobalMemoryStatusEx(ref Memory data);
-    [DllImport("kernel32.dll")]
-    static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
     static double GiB(ulong bytes) => bytes / 1073741824d;
-    double? CpuLoad()
-    {
-        if (!GetSystemTimes(out var idle, out var kernel, out var user)) return null;
-        ulong total = kernel + user;
-        double? pct = total > lastTotal && lastTotal != 0 && idle >= lastIdle
-            ? Math.Clamp(100d * (1 - (double)(idle - lastIdle) / (total - lastTotal)), 0, 100) : null;
-        lastTotal = total;
-        lastIdle = idle;
-        return pct;
-    }
     static List<Dictionary<string, string>> Query(string table, params string[] fields)
     {
         var rows = new List<Dictionary<string, string>>();
@@ -77,7 +71,7 @@ class Sensors : IDisposable
     }
     public void Open()
     {
-        CpuLoad();
+        processor.Read(false);
         info["Компьютер"] = Environment.MachineName;
         info["Операционная система"] = Query("OperatingSystem", "Caption").FirstOrDefault()?["Caption"] ?? RuntimeInformation.OSDescription;
         info["Версия Windows"] = Environment.OSVersion.Version.ToString();
@@ -134,7 +128,7 @@ class Sensors : IDisposable
         using var id = WindowsIdentity.GetCurrent();
         admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
         info["Права доступа"] = admin ? "Администратор" : "Обычный пользователь";
-        driver = PawnIoAccess.Inspect();
+        driver = ProbeDriver();
         initiallyReady = driver.state == "ready";
         startedAt = Environment.TickCount64;
         nextCheck = startedAt + 4000;
@@ -150,6 +144,12 @@ class Sensors : IDisposable
             if (admin) Enable("Плата", () => computer.IsMotherboardEnabled = true);
         }
     }
+    static DriverStatus ProbeDriver()
+    {
+        try { return PawnIoAccess.Inspect(); }
+        catch (Exception ex) { Debug.WriteLine(ex); return new("unknown","Ошибка проверки PawnIO"); }
+    }
+
     void Enable(string label, Action action)
     {
         try { action(); } catch (Exception ex) { Debug.WriteLine(ex); errors.Add(label); }
@@ -162,21 +162,38 @@ class Sensors : IDisposable
         HardwareType.Storage => "disk",
         _ => "board"
     };
-    static void Collect(IHardware hw, List<Reading> rows, List<string> failures)
+    void Collect(IHardware hw, List<Reading> rows, List<string> failures, bool thermalOnly)
     {
+        string id = hw.Identifier.ToString();
+        int start = rows.Count;
+        if (retryAt.GetValueOrDefault(id) > Environment.TickCount64)
+        {
+            failures.Add(hw.Name);
+            return;
+        }
         try
         {
             hw.Update();
+            string group = Group(hw);
             foreach (var s in hw.Sensors)
             {
+                if (thermalOnly && s.SensorType != SensorType.Temperature) continue;
                 if (s.Value is not float v || !float.IsFinite(v)) continue;
-                var row = new Reading(s.Identifier.ToString(), Group(hw), hw.Name, s.Name, s.SensorType.ToString(), Math.Round(v, 3));
+                var row = new Reading(s.Identifier.ToString(),group,hw.Name,s.Name,s.SensorType.ToString(),Math.Round(v,3));
                 if (row.kind != "Temperature" || Temperatures.IsMeasurement(row)) rows.Add(row);
             }
-            foreach (var sub in hw.SubHardware) Collect(sub, rows, failures);
+            retryAt.Remove(id);
+            foreach (var sub in hw.SubHardware) Collect(sub,rows,failures,thermalOnly);
         }
-        catch (Exception ex) { failures.Add(hw.Name); Debug.WriteLine(ex); }
+        catch (Exception ex)
+        {
+            rows.RemoveRange(start,rows.Count-start);
+            retryAt[id] = Environment.TickCount64+10000;
+            failures.Add(hw.Name);
+            Debug.WriteLine(ex);
+        }
     }
+
     (double? down, double? up) Network()
     {
         var now = Stopwatch.GetTimestamp();
@@ -207,9 +224,15 @@ class Sensors : IDisposable
         return (down * 8e-6 / seconds, up * 8e-6 / seconds);
     }
     readonly AmdTuning amd = new();
-    internal HardwareTuning? Tuning { get; private set; }
+    public HardwareTuning? Tuning { get; private set; }
     readonly Dictionary<string,double?> temperatures = [];
-    bool FanSafe(string id) => temperatures.GetValueOrDefault(id) is double t && t > 0 && t < (id == "ramFan" ? 55 : 80);
+    bool ThermalSafe(string id)
+    {
+        string key = id.StartsWith("gpu",StringComparison.Ordinal) ? "gpuFan" : id;
+        if (key == "gpuFan" && (controlledGpu == null || !ReferenceEquals(controlledGpu,currentGpu))) return false;
+        return Environment.TickCount64 - thermalSample <= 3000 &&
+            temperatures.GetValueOrDefault(key) is double t && t > 0 && t < (key == "ramFan" ? 55 : 80);
+    }
     HardwareTuning Discover(IHardware[] hardware, IHardware? gpu)
     {
         List<HardwareKnob> knobs = [];
@@ -222,22 +245,42 @@ class Sensors : IDisposable
             _ => "Драйвер не предоставляет поддерживаемый регулятор."
         });
         CpuTuning.Discover(knobs,reasons);
-        FanTuning.Discover(hardware,gpu,knobs,reasons,FanSafe);
+        controlledGpu = gpu;
+        void Probe(string group, Action action)
+        {
+            int before = knobs.Count;
+            try { action(); }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+                if (knobs.Count > before) knobs.RemoveRange(before,knobs.Count-before);
+                errors.Add(group);
+            }
+        }
+        Probe("Кулеры",()=>FanTuning.Discover(hardware,gpu,knobs,reasons,ThermalSafe));
         if (gpu?.HardwareType == HardwareType.GpuAmd)
-            amd.Discover(gpu.Identifier.ToString(),knobs,reasons);
-        else if (gpuName.StartsWith("NVIDIA ",StringComparison.OrdinalIgnoreCase))
-            NvidiaTuning.Discover(gpuName,FanSafe("gpuFan"),knobs,reasons);
+            Probe("AMD ADL",()=>amd.Discover(gpu.Identifier.ToString(),knobs,reasons));
+        else if (gpu?.HardwareType == HardwareType.GpuNvidia)
+            Probe("NVIDIA NVML",()=>NvidiaTuning.Discover(gpuName,ThermalSafe("gpuFan"),knobs,reasons));
 
         var identity = System.Text.Json.JsonSerializer.Serialize(new[]{cpuName,boardName,gpuName,ramName,info.GetValueOrDefault("BIOS")});
-        return new(knobs,reasons,FanSafe,ProfileStore.Windows(identity),cpuName + " · " + info["Материнская плата"]);
+        return new(knobs,reasons,ThermalSafe,ProfileStore.Windows(identity),cpuName + " · " + info["Материнская плата"]);
     }
-    public object Read()
+    public object Read(bool safetyOnly = false)
     {
-        var rows = new List<Reading>();
+        thermalSample = Environment.TickCount64;
+        temperatures.Clear();
+        var rows = new List<Reading>(128);
         var failures = new List<string>(errors);
         var hardware = opened ? computer.Hardware.ToArray() : [];
-        foreach (var hw in hardware) Collect(hw, rows, failures);
+        foreach (var hw in hardware)
+        {
+            if (safetyOnly && !Tuning!.NeedsGroup(Group(hw))) continue;
+            Collect(hw, rows, failures,safetyOnly);
+        }
+        gpuId = null;
         var gpu = hardware.Where(h => Group(h) == "gpu").OrderByDescending(h => h.HardwareType == HardwareType.GpuNvidia ? 2 : h.HardwareType == HardwareType.GpuAmd ? 1 : 0).FirstOrDefault();
+        currentGpu = gpu;
         if (gpu != null) { gpuName = gpu.Name; gpuId = gpu.Identifier.ToString() + "/"; }
         cpuName = hardware.FirstOrDefault(h => Group(h) == "cpu")?.Name ?? cpuName;
         if (boardName == "") boardName = Model(hardware.FirstOrDefault(h=>h.HardwareType == HardwareType.Motherboard)?.Name);
@@ -250,6 +293,13 @@ class Sensors : IDisposable
             foreach (var name in names) if (source.FirstOrDefault(r => r.kind == kind && r.name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } row) return row.value;
             return null;
         }
+        var gpuTemp = Find(g,"Temperature","GPU Core","GPU Temperature","GPU Edge","GPU Package","GPU");
+        if (gpuTemp is not (> 0 and <= 130)) gpuTemp = null;
+        double? hotspot = Find(g,"Temperature","GPU Hot Spot","GPU Hotspot","GPU Junction");
+        temperatures["gpuFan"] = hotspot >= 95 ? null : gpuTemp;
+        temperatures["cpuFan"] = Temperatures.HottestCpu(c);
+        temperatures["ramFan"] = Temperatures.Ram(rows)?.value;
+        if (safetyOnly) return Array.Empty<Reading>();
         fallback.AppendMissing(rows);
         var cpuSensor = Temperatures.Cpu(rows);
         var ramSensor = Temperatures.Ram(rows);
@@ -258,7 +308,7 @@ class Sensors : IDisposable
         long now = Environment.TickCount64;
         if (now >= nextCheck)
         {
-            driver = PawnIoAccess.Inspect();
+            driver = ProbeDriver();
             nextCheck = now + (driver.state == "ready" ? 15000 : 4000);
         }
         var help = SensorHelp.Describe(driver, admin, cpuTemp.HasValue, ramTemp.HasValue,
@@ -267,16 +317,30 @@ class Sensors : IDisposable
         info["Драйвер PawnIO"] = driver.description;
         info["Датчик ЦП"] = Source(cpuSensor);
         info["Датчик ОЗУ"] = Source(ramSensor);
-        var gpuTemp = Find(g, "Temperature", "GPU Core", "GPU Temperature", "GPU Edge", "GPU Package")
-            ?? Find(g, "Temperature", "GPU");
-        temperatures["gpuFan"] = gpuTemp;
-        temperatures["cpuFan"] = cpuTemp;
-        temperatures["ramFan"] = ramTemp;
         Tuning ??= Discover(hardware,gpu);
-        var cpuLoad = CpuLoad() ?? Find(c, "Load", "CPU Total");
+        var clocks = CpuMetrics.Clocks(c);
+        var windows = processor.Read(clocks.Average == null);
+        var cpuLoad = windows.load;
+        if (cpuLoad == null && Find(c, "Load", "CPU Total") is >= 0 and <= 100 and double fallbackLoad)
+            cpuLoad = fallbackLoad;
+        var cpuClock = clocks.Average ?? windows.mhz;
+        bool estimatedClock = windows.mhz.HasValue;
+        info["Нагрузка ЦП"] = windows.load != null ? "Windows · доля занятого времени" :
+            cpuLoad != null ? "LibreHardwareMonitor · CPU Total" : "Нет показаний";
+        info["Частота ЦП"] = estimatedClock ? "Windows · оценка частоты" :
+            clocks.Average.HasValue ? "LibreHardwareMonitor · средняя по ядрам" : "Нет показаний";
+        void Metric(string id,string label,double? mhz)
+        {
+            info[label] = mhz.HasValue ? $"{mhz:0} МГц" : "Нет показаний";
+            if (mhz.HasValue) rows.Add(new("pulse/cpu/"+id,"cpu",cpuName,label,"Clock",mhz));
+        }
+        info.Remove(estimatedClock ? "Средняя частота ядер" : "Оценка частоты Windows");
+        Metric(estimatedClock ? "os" : "mean",estimatedClock ? "Оценка частоты Windows" : "Средняя частота ядер",cpuClock);
+        Metric("peak","Максимум среди ядер",clocks.Peak);
+        Metric("effective","Средняя эффективная частота",clocks.Effective);
         var gpuLoad = Find(g, "Load", "GPU Core", "D3D 3D", "GPU 3D", "GPU Utilization")
             ?? g.Where(r => r.kind == "Load" && r.name.Contains("3D")).Max(r => r.value);
-        var cpuClock = c.Where(r => r.kind == "Clock" && r.name.Contains("Core") && !r.name.Contains("Effective")).Max(r => r.value);
+
         var gpuClock = Find(g, "Clock", "GPU Core", "GPU Clock");
         var cpuPower = Find(c, "Power", "CPU Package", "Package", "CPU PPT");
         var gpuPower = Find(g, "Power", "GPU Package", "GPU Power", "GPU Board Power", "GPU Total", "GPU Core Power", "GPU Core", "GPU PPT");
@@ -287,15 +351,24 @@ class Sensors : IDisposable
             total = GiB(mem.Total); used = GiB(mem.Total - mem.Available);
             ramLoad = 100 * used / total;
         }
-        var volumes = new List<Volume>();
-        foreach (var d in DriveInfo.GetDrives())
+        if (now >= nextVolumes)
         {
+            nextVolumes = now + 10000;
+            volumes.Clear();
             try
             {
-                if (d.DriveType != DriveType.Fixed || !d.IsReady || d.TotalSize <= 0) continue;
-                volumes.Add(new(d.Name.TrimEnd('\\'), GiB((ulong)(d.TotalSize - d.TotalFreeSpace)), GiB((ulong)d.TotalSize)));
+                foreach (var d in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
+                        long capacity = d.TotalSize;
+                        if (capacity > 0) volumes.Add(new(d.Name.TrimEnd('\\'), GiB((ulong)Math.Max(0,capacity-d.TotalFreeSpace)), GiB((ulong)capacity)));
+                    }
+                    catch (Exception ex) { Debug.WriteLine(ex); }
+                }
             }
-            catch (Exception ex) { Debug.WriteLine(ex); }
+            catch (Exception ex) { failures.Add("Диски"); Debug.WriteLine(ex); }
         }
         double? down = null, up = null;
         try { (down, up) = Network(); } catch (Exception ex) { Debug.WriteLine(ex); failures.Add("Сеть"); }
@@ -306,15 +379,21 @@ class Sensors : IDisposable
         }
         foreach (var v in volumes) rows.Add(new("windows/disk/" + v.name, "disk", "Диск " + v.name, "Занято места", "Data", v.used));
         rows.Insert(0, new("windows/ram", "ram", "Windows", "Нагрузка ОЗУ", "Load", ramLoad));
-        rows.Insert(0, new("windows/cpu", "cpu", "Windows", "Нагрузка ЦП", "Load", cpuLoad));
+        rows.Insert(0, new("windows/cpu", "cpu", windows.load != null ? "Windows" : cpuName, "Нагрузка ЦП", "Load", cpuLoad));
         rows.Add(new("windows/down", "net", "Windows", "Приём", "Mbps", down));
         rows.Add(new("windows/up", "net", "Windows", "Отправка", "Mbps", up));
-        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
+        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
     }
     public void Dispose()
     {
-        NvidiaTuning.Close();
-        amd.Dispose();
-        if (opened) computer.Close();
+        void Release(Action close)
+        {
+            try { close(); }
+            catch (Exception ex) { Debug.WriteLine(ex); }
+        }
+        Release(NvidiaTuning.Close);
+        Release(amd.Dispose);
+        Release(processor.Dispose);
+        if (opened) Release(computer.Close);
     }
 }

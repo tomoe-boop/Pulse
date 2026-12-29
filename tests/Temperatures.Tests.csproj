@@ -10,6 +10,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../HardwareTuning.cs" />
+    <Compile Include="../MonitoringService.cs" />
+    <Compile Include="../TuningSafety.cs" />
+    <Compile Include="../CpuMetrics.cs" />
     <Compile Include="../MemoryCleaner.cs" Link="MemoryCleaner.cs" />
     <Compile Include="../Temperatures.cs" Link="Temperatures.cs" />
     <Compile Include="../TuningProfile.cs" Link="TuningProfile.cs" />
@@ -19,6 +22,7 @@
     <Compile Include="../TuningTray.cs" />
     <Compile Include="../WindowCaption.cs" />
     <Compile Include="../CpuTuning.cs" />
+    <Compile Include="../WindowsCpu.cs" />
     <Compile Include="../NvidiaTuning.cs" />
     <Compile Include="../FanTuning.cs" />
     <Compile Include="../AmdTuning.cs" />

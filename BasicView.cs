@@ -56,7 +56,7 @@ sealed partial class BasicView : Panel
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(LogicalToDeviceUnits(16)), ColumnCount = 3, RowCount = 8
+            Padding = new Padding(LogicalToDeviceUnits(16)), ColumnCount = 3, RowCount = 9
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
@@ -101,8 +101,9 @@ sealed partial class BasicView : Panel
         Device(3, "ram", "Оперативная память");
         Cell(0, 4, "Занято памяти");
         Cell(1, 4, "—", "memory", 2);
-        status = Cell(0, 5, "Чтение датчиков…", span: 3);
-        instructions = Cell(0, 6, "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.", span: 3);
+        Cell(0, 5, "—", "clock", 3);
+        status = Cell(0, 6, "Чтение датчиков…", span: 3);
+        instructions = Cell(0, 7, "Базовый режим. Для графиков нужен Microsoft Edge WebView2 Runtime.", span: 3);
         instructions.AutoEllipsis = false;
         instructions.AutoSize = true;
         var actions = new FlowLayoutPanel
@@ -110,7 +111,7 @@ sealed partial class BasicView : Panel
             Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = true, Margin = new Padding(0, 12, 0, 0)
         };
-        layout.Controls.Add(actions, 0, 7);
+        layout.Controls.Add(actions, 0, 8);
         layout.SetColumnSpan(actions, 3);
 
         var clean = ActionButton(actions, "Очистить ОЗУ", async (sender, _) =>
@@ -233,6 +234,9 @@ sealed partial class BasicView : Panel
             values[key + "Temp"].Text = Number(key + "Temp", "°" + temperatureUnit);
             values[key + "Load"].Text = Number(key + "Load", "%");
         }
+        string clock = data.TryGetProperty("estimatedClock",out var estimate) && estimate.GetBoolean()
+            ? "Оценка Windows" : "Средняя частота ЦП";
+        values["clock"].Text = $"{clock} — {Number("cpuClock","МГц")}   ·   Пик — {Number("cpuPeak","МГц")}";
         values["memory"].Text = Number("used", "ГБ") + " из " + Number("total", "ГБ");
         var help = data.GetProperty("help");
         var missing = data.GetProperty("cpuTemp").ValueKind == JsonValueKind.Null || data.GetProperty("ramTemp").ValueKind == JsonValueKind.Null;

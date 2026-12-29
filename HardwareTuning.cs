@@ -43,20 +43,34 @@ internal sealed class HardwareTuning
     static readonly JsonSerializerOptions Strict = new() { AllowDuplicateProperties = false, MaxDepth = 2 };
     readonly Dictionary<string, HardwareKnob> knobs = [];
     readonly Dictionary<string, int> original = [], current = [];
+    readonly Dictionary<string,(int min,int max)> limits = [];
     readonly HashSet<string> active = [], uncertain = [];
+    readonly HashSet<string> unreadable = [];
+    long nextProtectionRetry;
     readonly Dictionary<string,string> reasons;
-    readonly Func<string,bool> fanSafe;
+    readonly Func<string,bool> thermalSafe;
     readonly ProfileStore? store;
     readonly string machine;
     internal bool HasFans => active.Any(id => knobs[id].Fan);
     internal bool Active => active.Count != 0;
+    internal bool NeedsProtection => active.Any(TuningSafety.Protected);
+    internal bool NeedsGroup(string group) => group switch
+    {
+        "gpu" => active.Any(id=>id.StartsWith("gpu",StringComparison.Ordinal)),
+        "cpu" => active.Contains("cpuFan"),
+        "ram" => active.Contains("ramFan"),
+        "board" => active.Contains("cpuFan") || active.Contains("ramFan"),
+        _ => false
+    };
+    bool Allowed(string id,int value) => knobs.TryGetValue(id,out var k) && k.Accepts(value) &&
+        value >= limits[id].min && value <= limits[id].max;
 
-    internal HardwareTuning(IEnumerable<HardwareKnob> available, Dictionary<string,string> reasons, Func<string,bool> fanSafe, ProfileStore? store = null, string machine = "")
+    internal HardwareTuning(IEnumerable<HardwareKnob> available, Dictionary<string,string> reasons, Func<string,bool> thermalSafe, ProfileStore? store = null, string machine = "")
     {
         this.store = store;
         this.machine = machine;
         this.reasons = reasons;
-        this.fanSafe = fanSafe;
+        this.thermalSafe = thermalSafe;
         foreach (var k in available)
         {
             try
@@ -64,13 +78,22 @@ internal sealed class HardwareTuning
                 int n = k.Read();
                 if (k.Min >= k.Max || !k.Accepts(n) || !k.Accepts(k.Max) || !TuningProfile.Fields.Any(f => f.Id == k.Id && f.Unit == k.Unit))
                     throw new InvalidOperationException("Некорректный диапазон драйвера.");
+                var range = TuningSafety.Bounds(k,n);
+                if (range.min >= range.max)
+                    throw new InvalidOperationException("Защита Pulse исключает доступные изменения.");
                 knobs.Add(k.Id, k);
+                limits.Add(k.Id,range);
                 original[k.Id] = current[k.Id] = n;
                 reasons.Remove(k.Id);
             }
             catch (Exception ex) { reasons[k.Id] = ex.Message; }
         }
-        store?.Load(knobs);
+        LoadProfile();
+    }
+
+    void LoadProfile()
+    {
+        store?.Load(knobs,Allowed);
     }
 
     internal static Dictionary<string,int>? Parse(string json)
@@ -85,7 +108,7 @@ internal sealed class HardwareTuning
     }
 
     internal TuningState State(string message = "", bool success = true) => new(
-        knobs.Values.Select(k => new TuningOption(k.Id,k.Label,k.Unit,k.Min,k.Max,k.Step,k.Source,
+        knobs.Values.Select(k => new TuningOption(k.Id,k.Label,k.Unit,limits[k.Id].min,limits[k.Id].max,k.Step,k.Source,
             current[k.Id],active.Contains(k.Id),k.Fan,uncertain.Contains(k.Id))).ToArray(), new(reasons), message, success,
             saved: store?.Values, profile: store?.Status ?? "", machine: machine);
 
@@ -128,18 +151,25 @@ internal sealed class HardwareTuning
         if (initial) active.Remove(k.Id);
         else active.Add(k.Id);
         uncertain.Remove(k.Id);
+        unreadable.Remove(k.Id);
     }
 
     internal TuningState Apply(string command)
     {
         var request = Parse(command);
-        if (request == null || request.Any(p => !knobs.TryGetValue(p.Key, out var k) || !k.Accepts(p.Value)))
+        if (request == null || request.Any(p => !Allowed(p.Key,p.Value)))
             return State("Недопустимый параметр или значение.", false);
         if (uncertain.Count != 0) return State("Сначала повторите сброс. Состояние оборудования не подтверждено.", false);
         var changes = new Stack<(HardwareKnob knob,int before)>();
         string label = "";
         try
         {
+            // Reject the whole request before the first write if any device is unsafe.
+            foreach (var (id,value) in request)
+            {
+                if (TuningSafety.Protected(id) && value != original[id] && !thermalSafe(id))
+                    return State(knobs[id].Label + " — высокая температура или нет свежих показаний.",false);
+            }
             foreach (var (id,value) in request)
             {
                 var k = knobs[id];
@@ -147,7 +177,7 @@ internal sealed class HardwareTuning
                 if (k.Available?.Invoke() == false)
                     throw new InvalidOperationException("Сменился план или источник питания. Перезапустите Pulse.");
                 if (current[id] == value) continue;
-                if (k.Fan && value != original[id] && !fanSafe(id))
+                if (TuningSafety.Protected(id) && value != original[id] && !thermalSafe(id))
                     throw new InvalidOperationException("Высокая температура или нет показаний датчика.");
                 if (k.Read() != current[id])
                     throw new InvalidOperationException("Настройка изменилась вне Pulse. Перезапустите приложение.");
@@ -175,7 +205,11 @@ internal sealed class HardwareTuning
             {
                 try
                 {
-                    if (!k.Fan && current[k.Id] == before && k.Read() == before) continue;
+                    if (!k.Fan && current[k.Id] == before)
+                    {
+                        try { if (k.Read() == before) continue; }
+                        catch { /* A failed read must not suppress the rollback attempt. */ }
+                    }
                     Set(k,before);
                 }
                 catch { active.Add(k.Id); uncertain.Add(k.Id); }
@@ -185,42 +219,58 @@ internal sealed class HardwareTuning
         }
     }
 
-    internal TuningState Reset(bool fansOnly = false)
+    internal TuningState Reset(bool protective = false)
     {
         var errors = new List<string>();
+        nextProtectionRetry = 0;
         foreach (string id in active.ToArray())
         {
             var k = knobs[id];
-            if (fansOnly && !k.Fan) continue;
+            if (protective && !TuningSafety.Protected(id)) continue;
             try
             {
-                if (!k.Fan && !uncertain.Contains(id) && k.Read() != current[id])
+                if (!k.Fan && (!uncertain.Contains(id) || unreadable.Contains(id)))
                 {
-                    active.Remove(id);
-                    knobs.Remove(id);
-                    store?.Load(knobs);
-                    reasons[id] = "Изменено вне Pulse. Перезапустите приложение.";
-                    errors.Add(k.Label + " изменена вне Pulse, пропускаем. Перезапустите Pulse.");
-                    continue;
+                    // A read failure alone does not grant permission to overwrite
+                    // a different setting when the adapter becomes available again.
+                    unreadable.Add(id);
+                    int observed = k.Read();
+                    unreadable.Remove(id);
+                    if (observed != current[id])
+                    {
+                        active.Remove(id);
+                        uncertain.Remove(id);
+                        knobs.Remove(id);
+                        LoadProfile();
+                        reasons[id] = "Изменено вне Pulse. Перезапустите приложение.";
+                        errors.Add(k.Label + " изменена вне Pulse, пропускаем. Перезапустите Pulse.");
+                        continue;
+                    }
                 }
                 Set(k,original[id]);
             }
             catch (Exception ex) { uncertain.Add(id); errors.Add(k.Label + " — " + ex.Message); }
         }
-        if (errors.Count != 0) return State("Сброс не подтверждён. " + string.Join(" ",errors), false);
-        return fansOnly ? State("Потеря обратной связи или высокая температура. Запрошен автоматический режим кулеров.",false)
+        if (errors.Count != 0)
+        {
+            if (protective && NeedsProtection) nextProtectionRetry = Environment.TickCount64 + 5000;
+            return State("Сброс не подтверждён. " + string.Join(" ",errors), false);
+        }
+        return protective ? State("Защита Pulse вернула исходные параметры ГП и управление кулерами из-за перегрева или потери показаний.",false)
                         : State("Исходные настройки восстановлены. Для кулеров запрошен автоматический режим.");
     }
 
-    internal TuningState? ProtectFans()
+    internal TuningState? Protect(bool readFailed = false)
     {
+        if (Environment.TickCount64 < nextProtectionRetry) return null;
+        if (readFailed && NeedsProtection) return Reset(true);
         foreach (var id in active)
         {
             var k = knobs[id];
-            if (!k.Fan) continue;
+            if (!TuningSafety.Protected(id)) continue;
             try
             {
-                if (!fanSafe(id) || uncertain.Contains(id) || k.Read() != current[id]) return Reset(true);
+                if (!thermalSafe(id) || uncertain.Contains(id) || (k.Fan && k.Read() != current[id])) return Reset(true);
             }
             catch { return Reset(true); }
         }

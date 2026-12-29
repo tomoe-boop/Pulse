@@ -8,7 +8,7 @@ static class Temperatures
 {
     // LHM 0.9.6 also classifies DIMM limits, sensor resolution and CPU headroom as Temperature.
     static readonly Regex Metadata = Pattern(@"limit|resolution|threshold|distance|offset|margin|tj\s*max|critical|hysteresis");
-    static readonly Regex CpuCore = Pattern(@"^(?:(?:CPU|P|E)[ -]?)?Core(?:s)?(?:\s*#?\d+)?(?:\s*\((?:Tdie|Tctl|average)\))?$|^CCD(?:s Max|\s*#?\d+)\s*\(Tdie\)$");
+    static readonly Regex CpuCore = Pattern(@"^(?:CPU )?(?:[PE][ -]?)?Core(?:s)?(?:\s*#?\d+)?(?:\s*\((?:Tdie|Tctl|average)\))?$|^CCD(?:s Max|\s*#?\d+)\s*\(Tdie\)$");
     static readonly Regex BoardCpu = Pattern(@"^CPU(?:\s*#?\d+)?(?: Package| Diode| Die| Core| \(PECI\)| PECI)?(?: Temp(?:erature)?)?$");
     static readonly Regex Dimm = Pattern(@"^(?:DDR[345]?\s+)?(?:DIMM|DRAM|RAM|DDR[345])(?:[ _-]*#?[A-H]?\d+)?(?: Temp(?:erature)?)?$");
     static Regex Pattern(string expression) => new(expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -22,17 +22,34 @@ static class Temperatures
         if (r.group != "cpu") return 0;
         return r.name.Trim().ToLowerInvariant() switch
         {
-            "cpu package" or "core (tctl/tdie)" or "core (tdie)" or "cpu (tctl/tdie)" or "cpu (tdie)" => 1,
+            "cpu package" or "cpu package temperature" or "tctl/tdie" or "tdie" or "core (tctl/tdie)" or "core (tdie)" or "cpu (tctl/tdie)" or "cpu (tdie)" => 1,
             "cpu" or "cpu core" or "cpu die" or "cpu die (average)" or "cpu temperature" => 2,
             "core max" or "cpu core max" => 3,
-            "core average" or "cpu cores (average)" or "core (tctl)" => 4,
+            "core average" or "cpu cores (average)" or "core (tctl)" or "cpu (tctl)" or "tctl" => 4,
             _ => CpuCore.IsMatch(r.name) ? 3 : 0
         };
     }
 
-    public static Reading? Cpu(IEnumerable<Reading> rows) =>
-        rows.Where(r => IsMeasurement(r) && CpuPriority(r) > 0)
-            .OrderBy(CpuPriority).ThenByDescending(r => r.value).FirstOrDefault();
+    public static Reading? Cpu(IEnumerable<Reading> rows)
+    {
+        Reading? result = null;
+        int best = int.MaxValue;
+        foreach (var row in rows)
+        {
+            if (row.value is not (> 0 and <= 130) || !IsMeasurement(row)) continue;
+            int rank = CpuPriority(row);
+            if (rank == 0 || rank > best || (rank == best && row.value <= result?.value)) continue;
+            best = rank;
+            result = row;
+        }
+        return result;
+    }
+
+    // Display the package/die, but use the hottest recognized junction for protection.
+    // External WMI providers can be stale and cannot guard manual fan settings.
+    internal static double? HottestCpu(IEnumerable<Reading> rows) =>
+        rows.Where(r=>r.group=="cpu" && !r.id.StartsWith("wmi/") && IsMeasurement(r) &&
+            r.value > 0 && CpuPriority(r)>0).Max(r=>r.value);
 
     public static Reading? Ram(IEnumerable<Reading> rows)
     {

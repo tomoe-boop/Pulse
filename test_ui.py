@@ -153,6 +153,14 @@ with sync_playwright() as pw:
     provide()
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
+    provide(success=False)
+    assert p.is_visible('#toast') and 'Ошибка записи' in p.inner_text('#toast')
+    p.evaluate("postSample({cpuClock:4200,cpuPeak:4600,cpuEffective:3100,rows:[],uptime:7401})")
+    assert 'Средняя частота' in p.inner_text('#cpu') and 'эффективная' in p.get_attribute('#cpu .stats > :first-child','title')
+    p.evaluate("postSample({cpuClock:3200,estimatedClock:true,rows:[],uptime:7401})")
+    assert 'Оценка ОС' in p.inner_text('#cpu')
+    p.evaluate("postSample({error:'Ошибка чтения датчиков'})")
+    assert p.is_disabled('#export') and 'ГГц' not in p.inner_text('#cpu .stats')
     p.evaluate('''postSample({cpuName:'CPU',gpuName:'GeForce',gpuTemp:50,ramTemp:null,cpuTemp:null,
         ramLoad:40,gpuLoad:0,cpuLoad:10,used:6.4,total:16,uptime:7402,
         rows:[{id:'one',group:'cpu',name:'CPU Package',kind:'Temperature',value:null,device:'=example'}]})''')
@@ -184,14 +192,16 @@ with sync_playwright() as pw:
     p.click('#clean')
     p.click('#confirmClean')
     assert p.locator('#confirmClean').is_disabled()
-    assert p.evaluate("messages.filter(x=>x==='clean-memory').length")==1
+    assert p.evaluate("messages.filter(x=>x==='clean-memory-expanded').length")==1
     p.evaluate("postSample({type:'memory-clean',success:true,message:'Доступно 900 → 950 МБ'})")
     assert '950 МБ' in p.inner_text('#memoryResult')
     assert p.inner_text('#status')=='Пауза'
     p.click('#cancelClean')
     p.click('#pause')
     p.click('#clean')
+    p.uncheck('#expandedClean')
     p.click('#confirmClean')
+    assert p.evaluate('messages.at(-1)')=='clean-memory'
     p.keyboard.press('Escape')
     p.evaluate("postSample({type:'memory-clean',success:false,message:'Не удалось очистить ОЗУ'})")
     assert p.is_visible('#toast') and 'Не удалось' in p.inner_text('#toast')

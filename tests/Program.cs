@@ -1,6 +1,17 @@
 using Pulse;
 using System.Text.Json;
 
+#if WINDOWS
+if (args is ["--pulse-test-child"])
+{
+    var pages = new byte[16*1024*1024];
+    Array.Fill(pages,(byte)47);
+    Console.WriteLine("ready");
+    Console.ReadLine();
+    GC.KeepAlive(pages);
+    return;
+}
+#endif
 int checks = 0;
 void Check(bool ok, string description)
 {
@@ -36,6 +47,26 @@ Check(Temperatures.FromMonitor("LHM", "/intelcpu/0/temperature/1", "CPU Package"
 Check(Temperatures.FromMonitor("LHM", "/memory/dimm/0/temperature/0", "DIMM #0", 44)?.group == "ram", "External DIMM");
 Check(Temperatures.FromMonitor("LHM", "/gpu/0/temperature/1", "GPU Memory", 75) == null, "Ignore VRAM via WMI");
 Check(Temperatures.FromMonitor("LHM", "/memory/dimm/0/temperature/3", "Thermal Sensor High Limit", 90) == null, "Ignore WMI limits");
+Check(Temperatures.Cpu([T("cpu","Core (Tctl)",75), T("cpu","Core (Tdie)",55)])?.value == 55,"Prefer AMD Tdie to offset Tctl");
+Check(Temperatures.Cpu([T("cpu","CPU Package",0),T("cpu","Core #1",43)])?.value == 43,"Skip zero sentinel");
+Check(Temperatures.HottestCpu([T("cpu","CPU Package",60),T("cpu","E-Core #2",81),T("cpu","Core #1 Distance to TjMax",90)])==81,
+    "Protection observes hottest actual junction");
+Check(Temperatures.HottestCpu([T("cpu","CPU Package",61,"wmi/test")])==null,"No WMI for protection");
+static Reading Clock(string name,double mhz) => new("", "cpu","test", name,"Clock",mhz);
+var ryzen = CpuMetrics.Clocks([Clock("Core #1",4000),Clock("Core #2",4400),Clock("Core #2 (Effective)",3200),
+    Clock("Core #1 (Effective)",0), Clock("Cores (Average)",4500),Clock("Cores (Average Effective)",2800),
+    Clock("Bus Speed",100),Clock("SoC Core",9000)]);
+Check(ryzen == new CpuClocks(4200,4400,1600),"Ryzen effective idle cores, peak, unweighted mean");
+Check(CpuMetrics.Clocks([Clock("P-Core #1",4700), Clock("E-Core #1",3300),Clock("Ring",5000)]) == new CpuClocks(4000,4700,null),"Intel hybrid core classes");
+Check(CpuMetrics.Clocks([Clock("Core #1",0),Clock("Core #2",double.NaN), Clock("Core #3",65535),Clock("Uncore",8900)])==default,
+    "Ignore invalid clocks and uncore");
+Check(CpuMetrics.Clocks([Clock("CPU Core #1",3400),Clock("CPU Core #2",3600)]).Average==3500,"Legacy Intel core names");
+var times = new CpuTimeSample();
+Check(times.Read(100,300,200,0)==null && times.Read(115,320,240,1000)==75,"CPU time deltas");
+Check(times.Read(130,330,240,1001)==null && times.Read(215,420,240,2000)==0,"Coalesce immediate duplicate samples");
+Check(times.Read(215,460,300,3000)==100,"Busy interval");
+Check(times.Read(0,10,10,4000)==null && times.Read(300,100,100,5000)==null,"Counter reset and invalid idle");
+Check(times.Read(305,200,200,20000)==null,"Do not count suspended time");
 Check(DriverStatus.Classify(0, false, null).state == "ready", "Device available without uninstall metadata");
 Check(DriverStatus.Classify(2, false, null).state == "missing", "No driver");
 Check(DriverStatus.Classify(3, true, null).state == "inactive", "Registered but no device");
@@ -68,6 +99,12 @@ var minimized = MemoryCleaner.MinimizedOnly([
     (0, 1, true), (11, 2, true), (11, 3, false), (12, 4, true), (12, 5, true), (13, 6, false)
 ]).ToArray();
 Check(minimized.Length == 1 && minimized[0].Id == 12, "Only wholly minimized apps once each");
+Check(MemoryCleaner.MatchesChild("C:/App.exe","c:/APP.exe",10,12,15),"Child with same executable");
+Check(!MemoryCleaner.MatchesChild("App","Other",10,12,15) &&
+      !MemoryCleaner.MatchesChild("App","App",10,7,15) &&
+      !MemoryCleaner.MatchesChild("App","App",10,16,15),"Reject unrelated children and reused PIDs");
+Check(MemoryCleaner.Summary(300,500,1,true,2).Contains("+200 МБ") && MemoryCleaner.Summary(300,500,1,true,2).Contains("процессов — 2"),
+      "Measured change and subprocess count");
 Check(!MemoryCleaner.MinimizedOnly([]).Any(), "No windows to trim");
 Check(MemoryCleaner.Summary(500, 300, 0, true).Contains("500 → 300 МБ · Только Pulse"),
     "Never report a gain if available RAM fell");
@@ -93,6 +130,27 @@ using (var window = new Form { Text = "Pulse RAM test", ShowInTaskbar = false, W
     bool TrimTestWindow(uint session) => MemoryCleaner.TryTrim((uint)self.Id, window.Handle, session, owner.User!);
     Check(!TrimTestWindow(uint.MaxValue), "Skip a different Windows session");
     Check(TrimTestWindow((uint)self.SessionId), "Trim the minimized test app with owner and session checks");
+    if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted" &&
+        Environment.ProcessPath is string exe && Path.GetFileName(exe)=="Temperatures.Tests.exe")
+    {
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,"--pulse-test-child")
+        {
+            UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true, RedirectStandardOutput=true
+        })!;
+        try
+        {
+            Check(child.StandardOutput.ReadLine()=="ready","Child is resident");
+            long start = DateTime.UtcNow.ToFileTimeUtc();
+            Check(MemoryCleaner.ChildProcesses().GetValueOrDefault((uint)self.Id)?.Contains((uint)child.Id)==true,"Find test child");
+            long before = child.WorkingSet64;
+            var testOnly = new Dictionary<uint,List<uint>> { [(uint)self.Id]=[(uint)child.Id] };
+            Check(MemoryCleaner.TryTrim((uint)self.Id,window.Handle,(uint)self.SessionId,owner.User!,testOnly,out var count,start) && count==1,
+                "Expanded mode trims only the selected test child");
+            child.Refresh();
+            Console.WriteLine($"Test child working set in KiB: {before/1024} -> {child.WorkingSet64/1024}");
+        }
+        finally { child.StandardInput.Close(); child.WaitForExit(5000); }
+    }
     window.WindowState = FormWindowState.Normal;
     Check(!TrimTestWindow((uint)self.SessionId), "Skip a restored window");
     Console.WriteLine("Windows minimized and restored window checks passed");
@@ -138,7 +196,7 @@ Check(!tuning.Apply(request).success && core==-10,"Respect external change");
 core = 0;
 Check(tuning.Apply("""{"gpuFan":75}""").success && pwm==75,"Set fan");
 safe = false;
-Check(tuning.ProtectFans() is {success:false} && pwm==49 && !tuning.HasFans,"Restore automatic fan control");
+Check(tuning.Protect() is {success:false} && pwm==49 && !tuning.HasFans,"Restore automatic fan control");
 Check(!tuning.Apply("""{"gpuFan":75}""").success && pwm==49,"No manual fan without thermal readings");
 safe = true;
 string? disk = null;
@@ -158,6 +216,35 @@ powerLimit=165;
 Check(!next.Verify().success && !next.Reset().success && powerLimit==165,"Preserve third-party changes");
 disk = "{";
 Check(Session("GPU A").State().saved?.Count==0,"Ignore damaged profile");
+Check(!first.Apply("""{"gpuPowerLimit":177}""").success,"Power limit guard");
+Check(!tuning.Apply("""{"gpuCore":105}""").success,"Block clock jumps even inside driver range");
+int voltage=1000, targetTemp=75;
+var protection = new HardwareTuning([
+    new("gpuVoltage","Voltage","В",800,1200,5,"test",()=>voltage,n=>voltage=n,()=>voltage=1000),
+    new("gpuTempLimit","Temp","°C",60,90,1,"test",()=>targetTemp,n=>targetTemp=n,()=>targetTemp=75)
+],new(),_=>safe);
+Check(!protection.Apply("""{"gpuVoltage":1010}""").success && !protection.Apply("""{"gpuTempLimit":76}""").success,
+    "Prevent raising voltage or cooling target");
+Check(protection.Apply("""{"gpuVoltage":980,"gpuTempLimit":70}""").success && protection.NeedsProtection,"Monitor all GPU changes");
+Check(!protection.Apply("""{"gpuVoltage":970}""").success,"Do not ratchet voltage down");
+safe=false;
+Check(protection.Protect() is {success:false} && !protection.Active && voltage==1000 && targetTemp==75,"Roll back on loss of temperature");
+Check(!protection.Apply("""{"gpuTempLimit":70}""").success,"Require live GPU reading");
+safe=true;
+int externalClock=0;
+bool offline=false;
+var reconnect=new HardwareTuning([
+    new("gpuCore","Clock","МГц",-200,200,1,"test",()=>offline ? throw new IOException() : externalClock,
+        n=>externalClock=n,()=>externalClock=0)
+],new(),_=>true);
+Check(reconnect.Apply(request).success,"Apply before driver disconnect");
+offline=true;
+Check(reconnect.Protect(true) is {success:false} && reconnect.Active && reconnect.Protect(true)==null,
+    "Back off after failed protective reset");
+offline=false;
+externalClock=10;
+Check(!reconnect.Reset().success && !reconnect.Active && externalClock==10,"Preserve external changes on reconnect");
+MonitoringChecks.Run();
 Console.WriteLine("Hardware tuning and profile checks passed");
 #if WINDOWS
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
@@ -229,7 +316,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         Check(form.Visible && pwm==75,"Restore same tuning session");
         form.Close();
         safe = false;
-        tray.Update(tuning.ProtectFans()!);
+        tray.Update(tuning.Protect()!);
         Check(form.Visible && !tray.Visible && pwm==49,"Surface fan safety reset");
         safe = true;
         tray.Update(tuning.Apply("""{"gpuFan":80}"""));

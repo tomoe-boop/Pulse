@@ -37,17 +37,15 @@ sealed class Dashboard : CaptionForm
     WebView2? browser;
     BasicView? basic;
     readonly CancellationTokenSource stop = new();
-    volatile bool paused;
-    volatile int interval = 1000;
+    readonly MonitoringService monitor;
+    bool background;
+    int snapshotQueued;
     Task? reader;
     bool exiting, closingComplete;
     TuningState? tuningState;
     readonly TuningTray tray;
-    readonly SemaphoreSlim wake = new(0,1);
     readonly Mutex tuningMutex = new(false, @"Local\Pulse.Tuning");
     bool ownsTuning, pending;
-    string? requested;
-    string? exitWarning;
     bool restarting;
     bool cleaning;
     Preferences preferences = Preferences.Load();
@@ -67,7 +65,13 @@ sealed class Dashboard : CaptionForm
     {
         Text = "Pulse — Мониторинг компьютера";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        interval = preferences.Rate;
+        monitor = new MonitoringService(Send,state =>
+        {
+            if (!stop.IsCancellationRequested) BeginInvoke(() => ShowTuning(state));
+        },()=>new Sensors());
+        monitor.SetRate(preferences.Rate);
+        VisibleChanged += (_,_) => BackgroundChanged();
+        Resize += (_,_) => BackgroundChanged();
         BackColor = ColorTranslator.FromHtml(preferences.Theme switch
         {
             "light" => "#f2f4f8", "ocean" => "#091624", "plum" => "#191320", _ => "#0f1014"
@@ -87,6 +91,27 @@ sealed class Dashboard : CaptionForm
         Shown += Initialize;
         FormClosing += ClosingDashboard;
     }
+    void BackgroundChanged()
+    {
+        if (exiting) return;
+        bool next = !Visible || WindowState == FormWindowState.Minimized;
+        if (next == background) return;
+        background = next;
+        monitor.Hide(next);
+        UpdateBrowserMemory();
+    }
+
+    void UpdateBrowserMemory()
+    {
+        try
+        {
+            if (browser?.CoreWebView2 is { } web)
+                web.MemoryUsageTargetLevel = background || cleaning ? CoreWebView2MemoryUsageTargetLevel.Low :
+                    CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); } // Older WebView2 runtimes.
+    }
+
     static byte[] Resource(string name)
     {
         using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Pulse.ui." + name) ?? throw new FileNotFoundException(name);
@@ -128,6 +153,7 @@ sealed class Dashboard : CaptionForm
             await browser.EnsureCoreWebView2Async(env).WaitAsync(TimeSpan.FromSeconds(15), stop.Token);
             if (exiting) return;
             var web = browser.CoreWebView2;
+            UpdateBrowserMemory();
             web.Settings.AreDevToolsEnabled = false;
             web.Settings.AreDefaultContextMenusEnabled = false;
             web.Settings.AreBrowserAcceleratorKeysEnabled = false;
@@ -147,13 +173,14 @@ sealed class Dashboard : CaptionForm
                 var message = e.TryGetWebMessageAsString();
                 switch (message)
                 {
-                    case "ready": reader ??= Task.Run(Poll); break;
+                    case "ready": reader ??= Task.Run(() => monitor.Run(stop.Token)); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
-                    case "pause": paused = true; break;
+                    case "pause": monitor.Pause(true); break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
                     case "restart": BeginInvoke(() => Restart(false)); break;
                     case "elevate": BeginInvoke(() => Restart(true)); break;
-                    case "resume": paused = false; break;
+                    case "resume": monitor.Pause(false); break;
+                    case "clean-memory-expanded": BeginInvoke(async () => await CleanMemoryAsync(false,true)); break;
                     case "clean-memory": BeginInvoke(async () => await CleanMemoryAsync(false)); break;
                     case "tuning-verify": BeginInvoke(() => RequestTuning("verify")); break;
                     case "tuning-reset": BeginInvoke(() => RequestTuning("reset")); break;
@@ -190,42 +217,43 @@ sealed class Dashboard : CaptionForm
         if (exiting || basic != null) return;
         browser?.Dispose();
         browser = null;
-        paused = false;
+        monitor.Pause(false);
         Text = "Pulse — Базовый режим";
         basic = new BasicView(OpenPawnIo, Restart, Installed ? Uninstall : null,
-            () => CleanMemoryAsync(true), preferences.Theme, theme => ChangePreferences(preferences with { Theme = theme }), preferences.Unit);
+            () => CleanMemoryAsync(true,true), preferences.Theme, theme => ChangePreferences(preferences with { Theme = theme }), preferences.Unit);
         basic.RequestTuning = RequestTuning;
         if (tuningState != null) basic.SetTuning(tuningState);
         Controls.Add(basic);
         basic.BringToFront();
-        reader ??= Task.Run(Poll);
+        reader ??= Task.Run(() => monitor.Run(stop.Token));
     }
     void ChangePreferences(Preferences next)
     {
         if (next.Theme != preferences.Theme && IsHandleCreated)
             ApplyCaption(next.Theme);
+        if (next.Rate != preferences.Rate) monitor.SetRate(next.Rate);
         preferences = next;
-        interval = next.Rate;
         if (next.Save()) return;
         const string message = "Не удалось сохранить настройки. Они будут действовать до закрытия Pulse.";
         if (basic != null) MessageBox.Show(this, message, "Pulse");
         else browser?.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "preferences-error", message }));
     }
 
-    async Task CleanMemoryAsync(bool fromBasic)
+    async Task CleanMemoryAsync(bool fromBasic, bool expanded = false)
     {
         if (cleaning || exiting || restarting) return;
         // The WebView has its own confirmation dialog. In basic mode use the native equivalent.
         if (fromBasic && MessageBox.Show(this,
-                "Запросить у Windows очистку памяти Pulse и свёрнутых приложений? Программы останутся открытыми. " +
+                "Запросить у Windows очистку памяти Pulse, ваших свёрнутых приложений и их фоновых процессов? Программы останутся открытыми. " +
                 "Эффект временный. При возврате в приложения возможна небольшая задержка.",
                 "Очистить ОЗУ?", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         cleaning = true;
+        UpdateBrowserMemory();
         MemoryCleanResult result;
-        try { result = await MemoryCleaner.CleanAsync(); }
+        try { result = await MemoryCleaner.CleanAsync(expanded); }
         catch (Exception) { result = new(false, "Не удалось очистить ОЗУ. Повторите попытку позже."); }
-        finally { cleaning = false; }
+        finally { cleaning = false; if (!exiting) { UpdateBrowserMemory(); monitor.Refresh(); } }
         if (exiting || IsDisposed) return;
         if (basic != null)
             MessageBox.Show(this, result.Message, "Очистка ОЗУ", MessageBoxButtons.OK,
@@ -315,11 +343,18 @@ sealed class Dashboard : CaptionForm
     }
     void Send(object message)
     {
-        if (stop.IsCancellationRequested) return;
-        string json = JsonSerializer.Serialize(message);
+        if (stop.IsCancellationRequested || Interlocked.Exchange(ref snapshotQueued,1)!=0) return;
+        string json;
+        try { json = JsonSerializer.Serialize(message); }
+        catch
+        {
+            Interlocked.Exchange(ref snapshotQueued,0);
+            throw;
+        }
         BeginInvoke(() =>
         {
-            if (exiting) return;
+            Interlocked.Exchange(ref snapshotQueued,0);
+            if (exiting || !monitor.Visible) return;
             if (basic != null) basic.ShowSnapshot(json);
             else browser?.CoreWebView2.PostWebMessageAsJson(json);
         });
@@ -347,8 +382,7 @@ sealed class Dashboard : CaptionForm
         if (command == "verify")
         {
             pending = true;
-            Interlocked.Exchange(ref requested,command);
-            if (wake.CurrentCount == 0) wake.Release();
+            monitor.Submit(command);
             return;
         }
         var prompt = state.Describe(command);
@@ -376,67 +410,7 @@ sealed class Dashboard : CaptionForm
             ShowTuning(state with { message = "Настройками управляет другое окно Pulse.", success = false });
             return;
         }
-        Interlocked.Exchange(ref requested,command);
-        if (wake.CurrentCount == 0) wake.Release();
-    }
-
-    async Task Poll()
-    {
-        void Publish(TuningState state)
-        {
-            if (!stop.IsCancellationRequested) BeginInvoke(() => ShowTuning(state));
-        }
-        try
-        {
-            using var sensors = new Sensors();
-            sensors.Open();
-            bool discovered = false;
-            try
-            {
-                while (!stop.IsCancellationRequested)
-                {
-                    long start = Environment.TickCount64;
-                    var command = Interlocked.Exchange(ref requested,null);
-                    bool failed = false;
-                    if (!paused || !discovered || command != null || sensors.Tuning?.HasFans == true)
-                    {
-                        try { var snapshot = sensors.Read(); if (!paused) Send(snapshot); }
-                        catch (Exception)
-                        {
-                            failed = true;
-                            Send(new { error = "Ошибка чтения датчиков. Повторяем опрос…" });
-                        }
-                    }
-                    if (sensors.Tuning is { } tuning && !stop.IsCancellationRequested)
-                    {
-                        if (!discovered) { Publish(tuning.State()); discovered = true; }
-                        if (command == "reset") Publish(tuning.Reset());
-                        else if (failed && tuning.HasFans) Publish(tuning.Reset(true));
-                        else if (tuning.ProtectFans() is { } alert) Publish(alert);
-                        else if (command == "verify") Publish(tuning.Verify());
-                        else if (command != null)
-                            Publish(failed ? tuning.State("Ошибка датчиков. Запрос отменён.",false) : tuning.Apply(command));
-                    }
-                    int rate = sensors.Tuning?.HasFans == true ? Math.Min(interval,1000) : paused ? 200 : interval;
-                    await wake.WaitAsync((int)Math.Max(50,rate-(Environment.TickCount64-start)),stop.Token);
-                }
-            }
-            finally
-            {
-                if (sensors.Tuning is {Active:true} session)
-                {
-                    var result = session.Reset();
-                    if (!result.success) exitWarning = result.message;
-                }
-            }
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-        catch (Exception)
-        {
-            const string error = "Не удалось запустить мониторинг. Перезапустите Pulse.";
-            Send(new { error });
-            Publish(new([],new(),error,false));
-        }
+        monitor.Submit(command);
     }
 
     async void ClosingDashboard(object? sender, FormClosingEventArgs e)
@@ -462,7 +436,7 @@ sealed class Dashboard : CaptionForm
             if (pending || ownsTuning) await reader;
             else await Task.WhenAny(reader,Task.Delay(4000));
         }
-        if (exitWarning != null) MessageBox.Show(exitWarning,"Pulse — проверьте настройки вручную",
+        if (monitor.ExitWarning != null) MessageBox.Show(monitor.ExitWarning,"Pulse — проверьте настройки вручную",
             MessageBoxButtons.OK,MessageBoxIcon.Warning);
         if (ownsTuning) tuningMutex.ReleaseMutex();
         tuningMutex.Dispose();

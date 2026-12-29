@@ -100,7 +100,7 @@ const tuning=(()=>{
   const ready=fields.length?'Доступно '+fields.length+' из '+schema.length:'Нет доступных регуляторов';
   status(!payload.success?'Проверьте настройки':active?'Настройки активны':ready,
    !payload.success?'error':active?'saved':'normal',payload.message||ready);
-  $('tuningHint').textContent=active?'Крестик свернёт Pulse в трей. Чтобы вернуть исходные настройки и выйти, откройте меню значка Pulse.':'После проверки Pulse сохранит профиль. Сброс вернёт настройки начала сеанса. При выходе Pulse попробует отменить изменения.';
+  $('tuningHint').textContent=active?'Крестик свернёт Pulse в трей. Чтобы вернуть исходные настройки и выйти, откройте меню значка Pulse.':'Для ГП и кулеров нужны свежие показания температуры. Пределы и сброс привязаны к началу сеанса. После проверки Pulse сохранит профиль.';
   if(payload.message&&page==='tuning')$('profileFeedback').scrollIntoView({block:'nearest'});
  }
  function submit(message){

@@ -34,6 +34,7 @@ internal static class FanTuning
             // Reserve the first slider position for firmware control. Never send it as a percentage.
             int auto = min - 1;
             int target = auto;
+            int automaticFloor = min;
             void Update()
             {
                 foreach (var owner in sensors.Select(s => s.Hardware).Distinct()) owner.Update();
@@ -50,8 +51,11 @@ internal static class FanTuning
             void Write(int n)
             {
                 Update();
-                if (n < min || n > max || !safe(id) || sensors.Any(s => s.Value is not (>= 0 and <= 100) ||
-                    target == auto && s.Value > n))
+                if (n < min || n > max || !safe(id) || sensors.Any(s => s.Value is not (>= 0 and <= 100)))
+                    throw new InvalidOperationException("Проверьте температуру и текущую скорость.");
+                if (target == auto)
+                    automaticFloor = (int)Math.Ceiling(sensors.Max(s => s.Value!.Value));
+                if (n < automaticFloor)
                     throw new InvalidOperationException("Проверьте температуру и текущую скорость. Снижать автоматическую скорость нельзя.");
                 foreach (var s in sensors) s.Control.SetSoftware(n);
                 target = n;

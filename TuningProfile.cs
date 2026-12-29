@@ -38,7 +38,7 @@ internal sealed class ProfileStore(string hardware, Func<string?> read, Action<s
     internal string Status { get; private set; } = "Профиля пока нет";
     static readonly JsonSerializerOptions Strict = new() { AllowDuplicateProperties = false, MaxDepth = 5 };
 
-    internal void Load(Dictionary<string,HardwareKnob> knobs)
+    internal void Load(Dictionary<string,HardwareKnob> knobs, Func<string,int,bool> allowed)
     {
         Values = [];
         try
@@ -52,7 +52,7 @@ internal sealed class ProfileStore(string hardware, Func<string?> read, Action<s
             if (data.Hardware != hardware) return;
             Status = "Регуляторы или диапазоны изменились. Профиль недоступен.";
             foreach (var (id,s) in data.Settings)
-                if (!knobs.TryGetValue(id,out var k) || !k.Accepts(s.Value) || s.Context != k.Context || s.Source != k.Source ||
+                if (!knobs.TryGetValue(id,out var k) || !allowed(id,s.Value) || s.Context != k.Context || s.Source != k.Source ||
                     s.Label != k.Label || s.Unit != k.Unit || s.Min != k.Min || s.Max != k.Max || s.Step != k.Step) return;
             Values = data.Settings.ToDictionary(p=>p.Key,p=>p.Value.Value);
             Status = "Сохранённый профиль";

@@ -42,12 +42,39 @@ sealed class MonitorFallback
 {
     readonly Dictionary<string, long> retryAt = new();
 
+    Task<List<Reading>>? pending;
+    List<Reading> cached = [];
+    long started;
+
     public void AppendMissing(List<Reading> rows)
     {
+        bool needCpu = Temperatures.Cpu(rows) == null, needRam = Temperatures.Ram(rows) == null;
+        if (!needCpu && !needRam) return;
+        // Never block a cooling check behind a third-party WMI server, and never
+        // queue a second query while a provider is hung.
+        long now = Environment.TickCount64;
+        if (pending is { IsCompleted:true })
+        {
+            cached = pending.IsCompletedSuccessfully ? pending.Result : [];
+            if (pending.Exception != null) Debug.WriteLine(pending.Exception);
+            pending = null;
+        }
+        if (now - started <= 6500)
+            foreach (var r in cached)
+                if ((needCpu && Temperatures.Cpu([r]) != null) || (needRam && Temperatures.Ram([r]) != null))
+                    rows.Add(r);
+        if (pending != null || (started != 0 && now-started < 2000)) return;
+        cached = [];
+        started = now;
+        pending = Task.Run(()=>Query(needCpu,needRam));
+    }
+
+    List<Reading> Query(bool needCpu,bool needRam)
+    {
+        var rows = new List<Reading>();
         foreach (string provider in new[] { "LibreHardwareMonitor", "OpenHardwareMonitor" })
         {
-            bool needCpu = Temperatures.Cpu(rows) == null, needRam = Temperatures.Ram(rows) == null;
-            if (!needCpu && !needRam) return;
+            if (!needCpu && !needRam) break;
             if (retryAt.GetValueOrDefault(provider) > Environment.TickCount64) continue;
             try
             {
@@ -69,6 +96,8 @@ sealed class MonitorFallback
                 }
                 if (found.Count == 0) retryAt[provider] = Environment.TickCount64 + 15000;
                 rows.AddRange(found);
+                needCpu &= Temperatures.Cpu(found) == null;
+                needRam &= Temperatures.Ram(found) == null;
             }
             catch (Exception ex)
             {
@@ -76,5 +105,6 @@ sealed class MonitorFallback
                 retryAt[provider] = Environment.TickCount64 + 30000;
             }
         }
+        return rows;
     }
 }
