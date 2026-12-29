@@ -189,15 +189,9 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         Console.WriteLine("Basic tuning tab OK");
         if (OperatingSystem.IsWindowsVersionAtLeast(10,0,22000) && !SystemInformation.HighContrast)
         {
-            [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
-            static extern int DwmGetWindowAttribute(nint hwnd,int attribute,out int color,int size);
-            foreach (var (theme, color) in new[] { ("light",0xffffff), ("ocean",0x2e1c0b),
-                        ("plum",0x281921), ("graphite",0x1b1615) })
-            {
-                WindowCaption.Apply(form.Handle,theme);
-                Check(DwmGetWindowAttribute(form.Handle,35,out var actual,4)==0 && actual==color,
-                    "Native caption " + theme);
-            }
+            // Caption and text colors are set-only DWM attributes. Check both HRESULTs.
+            foreach (var theme in new[] { "light", "ocean", "plum", "graphite" })
+                Check(WindowCaption.Apply(form.Handle,theme), "Native caption " + theme);
             Console.WriteLine("Native caption colors OK");
         }
         using var tray = new TuningTray(form,()=>false);
