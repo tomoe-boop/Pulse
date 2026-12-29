@@ -5,13 +5,17 @@ namespace Pulse;
 internal static class TuningSafety
 {
     internal static bool Protected(string id) =>
-        id.StartsWith("gpu",StringComparison.Ordinal) || id is "cpuFan" or "ramFan";
+        id.StartsWith("gpu",StringComparison.Ordinal) || id is "cpuFan" or "ramFan" or "cpuVoltage";
 
     internal static (int min,int max) Bounds(HardwareKnob k,int start)
     {
         long down = (long)start - k.Min, up = (long)k.Max - start;
         switch (k.Id)
         {
+            case "cpuVoltage":
+                up = 0;
+                down = Math.Min(down,k.Unit=="мкВ" ? 25000 : 25);
+                break;
             case "gpuVoltage":
                 up = 0;
                 down = Math.Min(down,25); // mV

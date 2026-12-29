@@ -37,7 +37,8 @@ internal static class CpuVoltage
     {
         var tool = Tool(cpu);
         if (tool.Length != 0)
-            return $"Настройка в {tool}, если разрешена платой и BIOS. Pulse только считывает напряжение.";
+            return tool=="Intel XTU" ? "Проверьте доступ службы XTU к смещению напряжения ядра." :
+                "Для прямой записи нужны Ryzen Master CLI и ручной режим P0.";
         if (Regex.IsMatch(cpu,@"(?i)Ryzen.*\b[57]\d{3}X3D\b"))
             return "Процессор не поддерживает ручную настройку Vcore через Ryzen Master.";
         if (Regex.IsMatch(cpu,@"(?i)Intel.*\bi[3579][ -](?:1[0-4]\d{3}|[89]\d{3})[FT]?\b"))

@@ -210,6 +210,7 @@ sealed class Dashboard : CaptionForm
                     case "stress-open": stressPage = true; monitor.SetRate(1000); break;
                     case "stress-close": stressPage = false; monitor.SetRate(preferences.Rate); break;
                     case "pause": monitor.Pause(true); break;
+                    case "voltage-probe": BeginInvoke(() => RequestTuning("voltage-probe")); break;
                     case "voltage-tool": BeginInvoke(OpenVoltageTool); break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
                     case "restart": BeginInvoke(() => Restart(false)); break;
@@ -457,7 +458,7 @@ sealed class Dashboard : CaptionForm
     {
         if (exiting || pending || tuningState == null) return;
         var state = tuningState;
-        if (command == "verify")
+        if (command is "verify" or "voltage-probe")
         {
             pending = true;
             monitor.Submit(command);

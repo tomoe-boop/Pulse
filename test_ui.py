@@ -168,6 +168,19 @@ with sync_playwright() as pw:
     p.click('#compareV')
     p.evaluate("""postSample({type:'tuning-state',success:true,controls:[],voltageTool:'Intel XTU',reasons:{}})""")
     assert 'Intel XTU' in p.inner_text('#openVoltageTool')
+    p.click('#probeVoltage')
+    assert p.evaluate("messages.at(-1)")=='voltage-probe' and p.is_disabled('#probeVoltage')
+    for unit,start,step,label in [('мкВ',1200000,6250,'1,19375 В'),('мВ',0,5,'-5 мВ')]:
+        option=dict(id='cpuVoltage',label='ЦП',unit=unit,min=start-step*4,max=start,step=step,
+                    current=start,active=False,source='test')
+        p.evaluate('s=>postSample(s)',dict(type='tuning-state',success=True,controls=[option],reasons={}))
+        voltage(1.2)
+        p.locator('#cpuVoltage').press('ArrowLeft')
+        assert p.inner_text('#cpuVoltageValue')==label
+        assert '1,200 В' in p.inner_text('#cpuVoltageReading')
+        p.click('#applyTuning')
+        assert p.evaluate("JSON.parse(messages.at(-1).slice(7))")=={'cpuVoltage':start-step}
+
     p.evaluate("""postSample({type:'tuning-state',success:true,controls:[],voltageTool:'',reasons:{cpuVoltage:'Процессор не поддерживает'}})""")
     assert not p.locator('#openVoltageTool').count() and 'Процессор не поддерживает' in p.inner_text('#tune-cpu')
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')

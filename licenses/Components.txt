@@ -23,3 +23,6 @@ Microsoft.Web.WebView2 1.0.3800.47 — Microsoft Corporation. See WebView2.txt a
 .NET runtime, Windows Desktop, System.IO.Ports, System.Management, System.CodeDom and related components — Microsoft Corporation and contributors.
 See DotNet.txt, WindowsDesktop.txt and DotNet-Notices.txt.
 Mono.Posix.NETStandard 1.0.0 — Microsoft Corporation. See https://www.nuget.org/packages/Mono.Posix.NETStandard/1.0.0
+
+WCF Client 10.0.652802 — .NET Foundation and contributors, MIT. See WCF.txt.
+https://github.com/dotnet/wcf

@@ -12,7 +12,7 @@ internal sealed record TuningOption(string id, string label, string unit, int mi
     string source, int current, bool active, bool fan, bool unknown)
 {
     internal string Format(int n) => fan && n == min || id == "cpuCore" && n == 0 ? "Авто" :
-        unit == "В" ? $"{n / 1000m:0.000} В" : $"{n} {unit}";
+        unit == "мкВ" ? $"{n / 1000000m:0.00000} В" : unit == "В" ? $"{n / 1000m:0.000} В" : $"{n} {unit}";
 }
 internal sealed record TuningState(TuningOption[] controls, Dictionary<string,string> reasons,
     string message, bool success, bool canElevate = false,
@@ -33,6 +33,8 @@ internal sealed record TuningState(TuningOption[] controls, Dictionary<string,st
             if (c == null || n < c.min || n > c.max || (n - c.min) % c.step != 0) return null;
             lines.Add($"{c.label} ({c.source})\n{c.Format(c.current)} → {c.Format(n)}");
         }
+        if (values.ContainsKey("cpuVoltage"))
+            lines.Add("Снижение напряжения может вызвать зависание или потерю данных. Проверяется параметр контроллера, фактическое напряжение меняется с нагрузкой. Не запускайте другие программы настройки ЦП.");
         return string.Join("\n\n", lines) + "\n\nИзменения могут вызвать перегрев, сбой и потерю данных. Сохраните работу. " +
             "Крестик свернёт Pulse в трей. При полном выходе Pulse попытается вернуть исходные настройки. После аварийного завершения изменения могут сохраниться.\n\nПрименить?";
     }
@@ -48,6 +50,7 @@ internal sealed class HardwareTuning
     readonly HashSet<string> active = [], uncertain = [];
     readonly HashSet<string> unreadable = [];
     long nextProtectionRetry;
+    int? pendingVoltage;
     readonly Dictionary<string,string> reasons;
     readonly Func<string,bool> thermalSafe;
     readonly ProfileStore? store;
@@ -58,7 +61,7 @@ internal sealed class HardwareTuning
     internal bool NeedsGroup(string group) => group switch
     {
         "gpu" => active.Any(id=>id.StartsWith("gpu",StringComparison.Ordinal)),
-        "cpu" => active.Contains("cpuFan"),
+        "cpu" => active.Contains("cpuFan") || active.Contains("cpuVoltage"),
         "ram" => active.Contains("ramFan"),
         "board" => active.Contains("cpuFan") || active.Contains("ramFan"),
         _ => false
@@ -90,6 +93,39 @@ internal sealed class HardwareTuning
             catch (Exception ex) { reasons[k.Id] = ex.Message; }
         }
         LoadProfile();
+    }
+
+    internal Func<HardwareKnob>? VoltageProbe { get; init; }
+
+    internal TuningState ConnectVoltage()
+    {
+        const string id="cpuVoltage";
+        if (Active || knobs.ContainsKey(id) || VoltageProbe==null)
+            return State("Для подключения сбросьте активные настройки и проверьте поддержку ЦП.",false);
+        if (!thermalSafe(id)) return State("Нужна свежая температура ЦП ниже 80 °C.",false);
+        try
+        {
+            var k=VoltageProbe();
+            int initial=k.Read();
+            if (k.Id!=id || k.Fan || k.Max!=initial || !k.Accepts(initial) || k.Min>=initial ||
+                !(k.Unit=="мкВ" && k.Step==6250 && k.Min>=800000 && k.Max<=1350000 ||
+                  k.Unit=="мВ" && k.Step==5 && k.Min>=-150 && k.Max<=0))
+                throw new InvalidOperationException("Нет допустимого диапазона изменения напряжения.");
+            var range=TuningSafety.Bounds(k,initial);
+            knobs.Add(id,k);
+            limits.Add(id,range);
+            original[id]=current[id]=initial;
+            reasons.Remove(id);
+            LoadProfile();
+            return State(k.Source+" подключён. Изменений пока нет. Доступно только снижение и возврат к исходному значению.");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            reasons[id]=ex is InvalidOperationException or TimeoutException ? ex.Message :
+                "Интерфейс управления недоступен. Проверьте версию и состояние утилиты производителя.";
+            return State(reasons[id],false);
+        }
     }
 
     void LoadProfile()
@@ -143,11 +179,13 @@ internal sealed class HardwareTuning
     void Set(HardwareKnob k, int value)
     {
         bool initial = original[k.Id] == value;
+        if (k.Id=="cpuVoltage") pendingVoltage=value;
         if (initial) k.Restore();
         else k.Write(value);
         int observed = k.Read();
         if (observed != value)
             throw new InvalidOperationException($"Запрошено {value}, получено {observed} {k.Unit}.");
+        if (k.Id=="cpuVoltage") pendingVoltage=null;
         current[k.Id] = observed;
         if (initial) active.Remove(k.Id);
         else active.Add(k.Id);
@@ -182,6 +220,8 @@ internal sealed class HardwareTuning
                     throw new InvalidOperationException("Высокая температура или нет показаний датчика.");
                 if (k.Read() != current[id])
                     throw new InvalidOperationException("Настройка изменилась вне Pulse. Перезапустите приложение.");
+                if (id=="cpuVoltage" && value!=original[id] && !thermalSafe(id))
+                    throw new InvalidOperationException("Данные температуры ЦП устарели во время проверки.");
                 changes.Push((k,current[id]));
                 Set(k,value);
             }
@@ -193,6 +233,7 @@ internal sealed class HardwareTuning
             }
             if (changes.Count == 0) return State("Изменений нет.");
             string confirmed = $"Подтверждено настроек: {changes.Count}.";
+            if (request.ContainsKey("cpuVoltage")) confirmed+=" Уставка прочитана повторно. Vcore зависит от нагрузки.";
             if (store == null || !Active) return State(confirmed);
             var values = active.ToDictionary(id=>id,id=>current[id]);
             return store.Save(knobs,values) ? State(confirmed + " Профиль сохранён.")
@@ -206,7 +247,15 @@ internal sealed class HardwareTuning
             {
                 try
                 {
-                    if (!k.Fan && current[k.Id] == before)
+                    if (k.Id=="cpuVoltage")
+                    {
+                        // Never overwrite an unrecognized external value, even during rollback.
+                        int live=k.Read();
+                        if (live!=current[k.Id] && live!=pendingVoltage)
+                            throw new InvalidOperationException("Стороннее изменение напряжения.");
+                        if (live==before && current[k.Id]==before) { pendingVoltage=null; continue; }
+                    }
+                    else if (!k.Fan && current[k.Id] == before)
                     {
                         try { if (k.Read() == before) continue; }
                         catch { /* A failed read must not suppress the rollback attempt. */ }
@@ -230,14 +279,22 @@ internal sealed class HardwareTuning
             if (protective && !TuningSafety.Protected(id)) continue;
             try
             {
-                if (!k.Fan && (!uncertain.Contains(id) || unreadable.Contains(id)))
+                if (!k.Fan && (id=="cpuVoltage" || !uncertain.Contains(id) || unreadable.Contains(id)))
                 {
                     // A read failure alone does not grant permission to overwrite
                     // a different setting when the adapter becomes available again.
                     unreadable.Add(id);
                     int observed = k.Read();
                     unreadable.Remove(id);
-                    if (observed != current[id])
+                    if (id=="cpuVoltage" && observed==original[id])
+                    {
+                        pendingVoltage=null;
+                        current[id]=observed;
+                        active.Remove(id);
+                        uncertain.Remove(id);
+                        continue;
+                    }
+                    if (observed != current[id] && !(id=="cpuVoltage" && observed==pendingVoltage))
                     {
                         active.Remove(id);
                         uncertain.Remove(id);
@@ -257,7 +314,7 @@ internal sealed class HardwareTuning
             if (protective && NeedsProtection) nextProtectionRetry = Environment.TickCount64 + 5000;
             return State("Сброс не подтверждён. " + string.Join(" ",errors), false);
         }
-        return protective ? State("Защита Pulse вернула исходные параметры ГП и управление кулерами из-за перегрева или потери показаний.",false)
+        return protective ? State("Защита Pulse вернула исходные параметры защищаемых устройств из-за перегрева или потери показаний.",false)
                         : State("Исходные настройки восстановлены. Для кулеров запрошен автоматический режим.");
     }
 

@@ -6,16 +6,17 @@ const tuning=(()=>{
  let saved={},voltageTool='',reference=null;
  let fields=[],applied={},draft={},busy=false,active=false;
  const state=$('profileState'),apply=$('applyTuning'),reset=$('resetTuning');
- const scale=f=>f.unit==='В'?1000:1;
+ const scale=f=>f.unit==='мкВ'?1000000:f.unit==='В'?1000:1;
  const display=(f,n)=>f.fan&&n===f.min||!demo&&f.id==='cpuCore'&&n===0?'Авто':
-   fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
+   f.unit==='мкВ'?fmt(n/1000000,5)+' В':fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
  const position=(f,n)=>100*(n-f.min)/(f.max-f.min)+'%';
  function slider(f){
-  const symbol=f.id==='cpuMax'?'cpu':{'Вт':'bolt','%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
+  const symbol=f.id==='cpuVoltage'?'bolt':f.id==='cpuMax'?'cpu':{'Вт':'bolt','%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
   if(f.disabled)return `<div class="tuneField unavailable">
     <div class="row"><label>${icon(symbol)}${esc(f.label)}</label><output id="${f.id}Value">—</output></div>
     <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span>
-    ${f.id==='cpuVoltage'&&voltageTool?`<div class="voltageActions"><button class="outlined" id="openVoltageTool">${esc(voltageTool)} ${icon('external')}</button>
+    ${f.id==='cpuVoltage'&&voltageTool?`<button id="probeVoltage" class="outlined">Проверить доступ к напряжению</button>
+      <div class="voltageActions"><button class="outlined" id="openVoltageTool">${esc(voltageTool)} ${icon('external')}</button>
       <button class="outlined" id="compareV" disabled>Сравнить</button></div><small id="voltageDelta"></small>`:''}</div>`;
   const factor=scale(f);
   return `<div class="tuneField">
@@ -43,6 +44,7 @@ const tuning=(()=>{
   </article>`).join('');
 
  if($('openVoltageTool')){
+  $('probeVoltage').onclick=()=>submit('voltage-probe');
   $('openVoltageTool').onclick=()=>send('voltage-tool');
   $('compareV').onclick=()=>{
    reference=reference?null:vcore();
@@ -81,6 +83,7 @@ const tuning=(()=>{
   feedback.textContent=message||(demo?'Демонстрационный профиль':text);
   feedback.dataset.kind=kind;
   for(const f of fields)$(f.id).disabled=busy;
+  if($('probeVoltage'))$('probeVoltage').disabled=active||busy||dirty()||paused;
   reset.disabled=busy||!(dirty()||active);
   apply.disabled=busy||!dirty();
   $('loadSaved').disabled=busy||dirty()||active||!Object.keys(saved).length;
@@ -89,6 +92,7 @@ const tuning=(()=>{
   apply.setAttribute('aria-busy',String(busy));
  }
  function receive(payload){
+  const checking=busy&&$('probeVoltage')&&payload.controls.some(c=>c.id==='cpuVoltage');
   busy=false;
   voltageTool=payload.voltageTool||'';
   saved=payload.saved||{};
@@ -110,12 +114,13 @@ const tuning=(()=>{
   const ready=fields.length?'Доступно '+fields.length+' из '+schema.length:'Нет доступных регуляторов';
   status(!payload.success?'Проверьте настройки':active?'Настройки активны':ready,
    !payload.success?'error':active?'saved':'normal',payload.message||ready);
-  $('tuningHint').textContent=active?'Крестик свернёт Pulse в трей. Чтобы вернуть исходные настройки и выйти, откройте меню значка Pulse.':'Для ГП и кулеров нужны свежие показания температуры. Пределы и сброс привязаны к началу сеанса. После проверки Pulse сохранит профиль.';
-  if(payload.message&&page==='tuning')$('profileFeedback').scrollIntoView({block:'nearest'});
+  $('tuningHint').textContent=active?'Крестик свернёт Pulse в трей. Чтобы вернуть исходные настройки и выйти, откройте меню значка Pulse.':'Для ГП, напряжения ЦП и кулеров нужны свежие показания температуры. Пределы и сброс привязаны к началу сеанса. После проверки Pulse сохранит профиль.';
+  if(checking&&$('cpuVoltage')&&page==='tuning')$('cpuVoltage').scrollIntoView({block:'center'});
+  else if(payload.message&&page==='tuning')$('profileFeedback').scrollIntoView({block:'nearest'});
  }
  function submit(message){
   busy=true;
-  status(message==='tuning-verify'?'Сверяем настройки…':'Ждём подтверждения…','normal');
+  status(message==='voltage-probe'?'Проверяем доступ к напряжению…':message==='tuning-verify'?'Сверяем настройки…':'Ждём подтверждения…','normal');
   try{send(message)}catch{busy=false;status('Ошибка связи','error')}
  }
  $('loadSaved').onclick=()=>{
@@ -204,6 +209,7 @@ const tuning=(()=>{
   };
   if($('openVoltageTool')){
    const sensor=vcore();
+   $('probeVoltage').disabled=active||busy||dirty()||paused;
    $('openVoltageTool').disabled=active||busy;
    $('compareV').disabled=!reference&&(!sensor||paused);
    $('compareV').textContent=reference?'Сброс замера':'Сравнить';
@@ -219,6 +225,7 @@ const tuning=(()=>{
    el.classList.toggle('limitReached',atLimit);
    el.textContent=valid(n)?(paused?'Пауза ':atLimit?'⚠ ':'Сейчас ')+reading:'';
    if(f.id==='cpuVoltage'&&$('openVoltageTool')&&valid(n))el.textContent=(paused?'Пауза · ':'Датчик · ')+vcore().name;
+   if(f.id==='cpuVoltage'&&!$('openVoltageTool')&&valid(n)&&!demo)el.textContent='Vcore · '+reading;
    el.title=valid(n)?'По датчику — '+reading:'';
   }
  }

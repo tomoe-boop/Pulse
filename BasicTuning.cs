@@ -102,6 +102,12 @@ sealed partial class BasicView
             }
             result.Text = draft.Count == 0 ? "Значения совпадают." : "Проверьте профиль и нажмите «Применить».";
         });
+        var voltage = ActionButton(actions, "Проверить доступ к напряжению ЦП", (_,_) =>
+        {
+            if (draft.Count==0) RequestTuning?.Invoke("voltage-probe");
+            else result.Text="Сначала примените или сбросьте черновик.";
+        });
+        voltage.Enabled=false;
         var verify = ActionButton(actions, "Проверить", (_,_) => RequestTuning?.Invoke("verify"));
         foreach (var bar in sliders.Values) bar.ValueChanged += (_,_) =>
         {
@@ -115,6 +121,8 @@ sealed partial class BasicView
             loading = true;
             last = state;
             options = state.controls.ToDictionary(o => o.id);
+            voltage.Visible=state.voltageTool!="" && !options.ContainsKey("cpuVoltage");
+            voltage.Enabled=!state.Active;
             draft.Clear();
             save.Enabled = false;
             reset.Enabled = state.Active;

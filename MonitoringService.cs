@@ -109,6 +109,8 @@ internal sealed class MonitoringService(Action<object> snapshot, Action<TuningSt
                 if (!discovered) { publish(tuning.State()); discovered = true; }
                 if (command == "reset") publish(tuning.Reset());
                 else if ((full || guard) && tuning.Protect(failed) is { } alert) publish(alert);
+                else if (command == "voltage-probe")
+                    publish(failed || !Visible ? tuning.State("Нужен работающий мониторинг.",false) : tuning.ConnectVoltage());
                 else if (command == "verify") publish(tuning.Verify());
                 else if (command != null)
                     publish(failed ? tuning.State("Ошибка датчиков. Запрос отменён.",false) : tuning.Apply(command));

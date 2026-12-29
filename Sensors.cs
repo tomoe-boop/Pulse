@@ -228,7 +228,7 @@ sealed class Sensors : ISensorSource
     readonly Dictionary<string,double?> temperatures = [];
     bool ThermalSafe(string id)
     {
-        string key = id.StartsWith("gpu",StringComparison.Ordinal) ? "gpuFan" : id;
+        string key = id == "cpuVoltage" ? "cpuFan" : id.StartsWith("gpu",StringComparison.Ordinal) ? "gpuFan" : id;
         if (key == "gpuFan" && (controlledGpu == null || !ReferenceEquals(controlledGpu,currentGpu))) return false;
         return Environment.TickCount64 - thermalSample <= 3000 &&
             temperatures.GetValueOrDefault(key) is double t && t > 0 && t < (key == "ramFan" ? 55 : 80);
@@ -264,7 +264,12 @@ sealed class Sensors : ISensorSource
             Probe("NVIDIA NVML",()=>NvidiaTuning.Discover(gpuName,ThermalSafe("gpuFan"),knobs,reasons));
 
         var identity = System.Text.Json.JsonSerializer.Serialize(new[]{cpuName,boardName,gpuName,ramName,info.GetValueOrDefault("BIOS")});
-        return new(knobs,reasons,ThermalSafe,ProfileStore.Windows(identity),cpuName + " · " + info["Материнская плата"]);
+        return new(knobs,reasons,ThermalSafe,ProfileStore.Windows(identity),cpuName + " · " + info["Материнская плата"])
+        {
+            VoltageProbe = () => admin && hardware.Count(h=>Group(h)=="cpu")==1
+                ? VendorVoltage.Connect(cpuName,()=>ThermalSafe("cpuVoltage"))
+                : throw new InvalidOperationException("Нужны один определённый ЦП и права администратора.")
+        };
     }
     public object Read(bool safetyOnly = false)
     {

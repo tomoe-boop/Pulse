@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../CpuVoltage.cs" />
+    <Compile Include="../VoltageControls.cs" />
+    <Compile Include="../XtuOffset.cs" />
     <Compile Include="../HardwareTuning.cs" />
     <Compile Include="../MonitoringService.cs" />
     <Compile Include="../TuningSafety.cs" />
@@ -31,6 +33,11 @@
     <Compile Include="../BasicTuning.cs" Link="BasicTuning.cs" />
     <Compile Include="../Preferences.cs" Link="Preferences.cs" />
     <Compile Include="../SensorAccess.cs" Link="SensorAccess.cs" />
+    <Compile Include="../VendorVoltage.cs" />
+    <Compile Include="../IntelVoltage.cs" />
+    <PackageReference Include="System.ServiceModel.NetNamedPipe" Version="10.0.652802" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
     <Compile Include="../Sensors.cs" Link="Sensors.cs" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>

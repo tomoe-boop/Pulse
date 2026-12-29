@@ -477,6 +477,7 @@ html[data-oled=on][data-theme=light]{
 [data-oled=on] dialog{border-color:var(--edge)}
 .voltageActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 .voltageActions .outlined{font-size:12px;padding:6px 10px;height:auto;gap:5px}
+#probeVoltage{font-size:12px;width:100%;padding:5px;height:auto;white-space:normal;color:var(--accent)}
 .voltageActions i svg{width:14px;height:14px}
 #voltageDelta{color:var(--muted);font-size:12px}
 #voltageDelta:empty{display:none}
