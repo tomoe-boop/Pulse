@@ -3,6 +3,8 @@ ManifestDPIAware true
 RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
+Var QuickUpdate
 !include "nsDialogs.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
@@ -31,8 +33,10 @@ VIAddVersionKey "LegalCopyright" "Pulse"
 !define MUI_HEADERIMAGE_UNBITMAP "header.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Установка Pulse"
 !define MUI_WELCOMEPAGE_TEXT "Следите за температурой и нагрузкой компьютера в реальном времени.$\r$\n$\r$\nВы сможете выбрать папку установки и расположение ярлыков. Pulse будет доступен вашей учётной записи Windows.$\r$\n$\r$\nПеред обновлением закройте запущенные копии Pulse."
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnUpdate
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Для обновления или восстановления оставьте прежнюю папку. Для переноса выберите другую папку с правами записи. Ваши настройки и отчёты сохранятся."
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnUpdate
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom ShortcutsPage SaveOptions
 !insertmacro MUI_PAGE_INSTFILES
@@ -109,6 +113,37 @@ Function .onInit
     StrCpy $MenuOption $1
   ${EndIf}
   ClearErrors
+  StrCpy $QuickUpdate 0
+  ${If} $PreviousFolder != ""
+  ${AndIf} $PreviousFolder == $INSTDIR
+  ${AndIf} ${FileExists} "$INSTDIR\Pulse.exe"
+    ReadRegStr $1 HKCU "${UninstallKey}" "DisplayVersion"
+    ${If} $1 != ""
+      ${VersionCompare} "$1" "${VERSION}" $2
+      ${If} $2 == 1
+        MessageBox MB_OK|MB_ICONINFORMATION "Уже установлен Pulse $1. Этот установщик содержит более раннюю версию ${VERSION}. Изменения не внесены." /SD IDOK
+        SetErrorLevel 2
+        Abort
+      ${EndIf}
+      StrCpy $3 "Обновить Pulse с $1 до ${VERSION}?"
+      ${If} $2 == 0
+        StrCpy $3 "Pulse ${VERSION} уже установлен. Восстановить программу?"
+      ${EndIf}
+      MessageBox MB_YESNOCANCEL|MB_ICONQUESTION "$3$\r$\n$INSTDIR$\r$\n$\r$\nСначала закройте Pulse, в том числе в трее.$\r$\n$\r$\nДа — продолжить с прежними ярлыками и настройками.$\r$\nНет — выбрать папку и ярлыки заново.$\r$\nОтмена — выйти." /SD IDYES IDYES quick IDNO custom
+      SetErrorLevel 1
+      Abort
+      quick:
+      StrCpy $QuickUpdate 1
+      custom:
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+FunctionEnd
+
+Function SkipOnUpdate
+  ${If} $QuickUpdate == 1
+    Abort
+  ${EndIf}
 FunctionEnd
 
 Function un.SkipConfirmed
@@ -119,6 +154,9 @@ Function un.SkipConfirmed
 FunctionEnd
 
 Function ShortcutsPage
+  ${If} $QuickUpdate == 1
+    Abort
+  ${EndIf}
   !insertmacro MUI_HEADER_TEXT "Ярлыки Pulse" "Выберите, откуда будет удобно запускать приложение."
   nsDialogs::Create 1018
   Pop $0

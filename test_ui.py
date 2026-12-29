@@ -151,6 +151,21 @@ with sync_playwright() as pw:
     p.click('#verifyProfile')
     assert p.evaluate("messages.at(-1)")=='tuning-verify'
     provide()
+    assert p.is_visible('#openRyzen') and p.is_disabled('#compareV')
+    p.click('#openRyzen')
+    assert p.evaluate("messages.at(-1)")=='ryzen-master'
+    def voltage(v):
+        p.evaluate("""v=>postSample({cpuName:'Ryzen 5 5600',cpuTemp:45,uptime:7402,rows:[
+        {id:'vid',group:'cpu',name:'Core VID',kind:'Voltage',value:1.45},
+        {id:'svi',group:'cpu',name:'Core (SVI2 TFN)',kind:'Voltage',value:v}]})""",v)
+    voltage(1.2)
+    assert p.inner_text('#cpuVoltageValue')=='1,200 В'
+    p.click('#compareV')
+    voltage(1.18)
+    assert '-20 мВ' in p.inner_text('#voltageDelta')
+    voltage(None)
+    assert p.inner_text('#cpuVoltageValue')=='—' and 'недоступен' in p.inner_text('#voltageDelta')
+    p.click('#compareV')
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
     provide(success=False)

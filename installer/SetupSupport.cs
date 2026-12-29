@@ -100,6 +100,19 @@ internal static class SetupSupport
         var backups = new List<string>();
         var payload = Path.Combine(Staging, App);
         var version = FileVersionInfo.GetVersionInfo(payload).ProductVersion.Split('+')[0];
+        // Repeat the check under the setup mutex, including /D moves and silent runs.
+        if (priorExe != null && File.Exists(priorExe))
+        {
+            var incoming = Version.Parse(version);
+            if (Version.TryParse(existing.GetValue("DisplayVersion") as string, out var registered))
+                Require(registered <= incoming, "Установлена более новая версия Pulse. Обновление отменено.");
+            if (!Linked(priorExe) && Same(Digest(priorExe),existing.GetValue("AppHash") as string))
+            {
+                string product = FileVersionInfo.GetVersionInfo(priorExe).ProductVersion;
+                if (Version.TryParse(product?.Split('+')[0], out var installed))
+                    Require(installed <= incoming, "На диске уже есть более новая версия Pulse.");
+            }
+        }
         var installerHash = Digest(source);
         var appHash = Digest(payload);
         var removerHash = Digest(Path.Combine(Staging, Remover));
@@ -129,7 +142,7 @@ internal static class SetupSupport
             }
             catch (IOException)
             {
-                throw new IOException("Закройте все окна Pulse и повторите установку.\n" + path);
+                throw new IOException("Завершите Pulse, включая значок в трее, и повторите установку.\n" + path);
             }
             File.Move(path, backup);
             rollback.Push(() => File.Move(backup, path));

@@ -3,7 +3,7 @@ const tuning=(()=>{
  const schema=window.tuningFields;
  const devices={gpu:'Видеокарта',cpu:'Процессор (CPU)',ram:'Оперативная память (ОЗУ)'};
  const defaults=Object.fromEntries(schema.map(f=>[f.id,f.initial]));
- let saved={};
+ let saved={},ryzen=false,reference=null;
  let fields=[],applied={},draft={},busy=false,active=false;
  const state=$('profileState'),apply=$('applyTuning'),reset=$('resetTuning');
  const scale=f=>f.unit==='В'?1000:1;
@@ -14,7 +14,9 @@ const tuning=(()=>{
   const symbol=f.id==='cpuMax'?'cpu':{'Вт':'bolt','%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
   if(f.disabled)return `<div class="tuneField unavailable">
     <div class="row"><label>${icon(symbol)}${esc(f.label)}</label><output id="${f.id}Value">—</output></div>
-    <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span></div>`;
+    <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span>
+    ${f.id==='cpuVoltage'&&ryzen?`<div class="voltageActions"><button class="outlined" id="openRyzen">Ryzen Master ${icon('external')}</button>
+      <button class="outlined" id="compareV" disabled>Сравнить</button></div><small id="voltageDelta"></small>`:''}</div>`;
   const factor=scale(f);
   return `<div class="tuneField">
    <div class="row"><label title="${esc(f.source)}" for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
@@ -40,6 +42,13 @@ const tuning=(()=>{
    ${k==='gpu'?'':loadChart(k)}
   </article>`).join('');
 
+ if($('openRyzen')){
+  $('openRyzen').onclick=()=>send('ryzen-master');
+  $('compareV').onclick=()=>{
+   reference=reference?null:vcore();
+   updateReadings();
+  };
+ }
  for(const f of fields){
   const el=$(f.id);
   el.oninput=()=>{
@@ -81,6 +90,7 @@ const tuning=(()=>{
  }
  function receive(payload){
   busy=false;
+  ryzen=/ryzen/i.test(payload.machine||'');
   saved=payload.saved||{};
   $('hardwareProfile').hidden=false;
   $('machineName').textContent=payload.machine||'Текущий компьютер';
@@ -164,6 +174,15 @@ const tuning=(()=>{
    ${d?`<path d="${area}" fill="url(#${k}Fill)"/><path d="${d}" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>
    <circle cx="${last}" cy="${y}" r="3" fill="currentColor"/>`:''}`;
  }
+ function vcore(){
+  for(const [group,names] of [['cpu',['Core (SVI2 TFN)','Core (SVI3 TFN)','CPU Core','CPU VCore']],['board',['CPU VCore','Vcore']]]){
+   for(const name of names){
+    const row=(data.rows||[]).find(r=>r.group===group&&r.kind==='Voltage'&&r.name.toLowerCase()===name.toLowerCase()&&valid(r.value)&&r.value>0&&r.value<3);
+    if(row)return row;
+   }
+  }
+  return null;
+ }
  function updateReadings(){
   for(const k of Object.keys(devices)){
    const model=$(k+'TuningModel');
@@ -179,16 +198,27 @@ const tuning=(()=>{
    gpuFan:read('gpu','Control','GPU Fan','GPU Fan #1','GPU Fan 1'), gpuMemory:read('gpu','Clock','GPU Memory','GPU Memory Clock'),
    gpuVoltage:read('gpu','Voltage','GPU Core','GPU Voltage'),
    cpuFan:read('board','Control','CPU Fan','CPU FAN','CPU_FAN'),
-   cpuVoltage:read('cpu','Voltage','CPU Core','Core (SVI2 TFN)')??read('board','Voltage','CPU VCore','Vcore'),
+   cpuVoltage:vcore()?.value,
    ramClock:read('ram','Clock','Memory Clock','DRAM Clock'),ramVoltage:read('board','Voltage','DRAM Voltage','VDIMM'),
    ramFan:read('board','Control','DIMM Fan','DRAM Fan','RAM Fan')
   };
+  if($('openRyzen')){
+   const sensor=vcore();
+   $('openRyzen').disabled=active||busy;
+   $('compareV').disabled=!reference&&(!sensor||paused);
+   $('compareV').textContent=reference?'Сброс замера':'Сравнить';
+   $('compareV').title='Зафиксировать текущее напряжение. Сравнивайте при одинаковой нагрузке.';
+   $('voltageDelta').textContent=!reference?'':!sensor||sensor.id!==reference.id?'Исходный датчик недоступен':
+    'Было '+val(reference.value,'В',3)+' · '+(paused?'Пауза':('Разница '+val((sensor.value-reference.value)*1000,'мВ')));
+   $('cpuVoltageValue').textContent=sensor?val(sensor.value,'В',3):'—';
+  }
   for(const f of schema){
    const el=$(f.id+'Reading'),n=actual[f.id];
    const reading=val(n,f.unit,f.unit==='В'?3:0);
    const atLimit=f.id==='gpuTempLimit'&&applied[f.id]!=null&&valid(n)&&n>=applied[f.id];
    el.classList.toggle('limitReached',atLimit);
    el.textContent=valid(n)?(paused?'Пауза ':atLimit?'⚠ ':'Сейчас ')+reading:'';
+   if(f.id==='cpuVoltage'&&$('openRyzen')&&valid(n))el.textContent=(paused?'Пауза · ':'Датчик · ')+vcore().name;
    el.title=valid(n)?'По датчику — '+reading:'';
   }
  }

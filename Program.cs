@@ -183,6 +183,7 @@ sealed class Dashboard : CaptionForm
                     case "ready": reader ??= Task.Run(() => monitor.Run(stop.Token)); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
                     case "pause": monitor.Pause(true); break;
+                    case "ryzen-master": BeginInvoke(OpenRyzenMaster); break;
                     case "pawnio": BeginInvoke(OpenPawnIo); break;
                     case "restart": BeginInvoke(() => Restart(false)); break;
                     case "elevate": BeginInvoke(() => Restart(true)); break;
@@ -295,6 +296,37 @@ sealed class Dashboard : CaptionForm
             if (remover != null) tray.Exit();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось запустить удаление Pulse"); }
+    }
+
+    void OpenRyzenMaster()
+    {
+        if (exiting || pending || tuningState == null ||
+            !tuningState.machine.Contains("Ryzen", StringComparison.OrdinalIgnoreCase)) return;
+        if (tuningState.Active)
+        {
+            MessageBox.Show(this,"Сначала сбросьте активные настройки Pulse, чтобы исключить конфликт управления.","Pulse");
+            return;
+        }
+        try
+        {
+            // Only consider the vendor's fixed Program Files location, never a path from WebView.
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "AMD","RyzenMaster","bin");
+            string? path = new[]{"AMD Ryzen Master.exe","RyzenMaster.exe"}
+                .Select(name=>Path.Combine(folder,name)).FirstOrDefault(File.Exists);
+            if (path == null)
+            {
+                if (MessageBox.Show(this,"Ryzen Master не найден в стандартной папке. Открыть страницу AMD в браузере?",
+                    "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Question) == DialogResult.Yes)
+                    Process.Start(new ProcessStartInfo("https://www.amd.com/en/products/software/ryzen-master.html")
+                        { UseShellExecute=true })?.Dispose();
+                return;
+            }
+            if (MessageBox.Show(this,"Открыть AMD Ryzen Master?\n\nНапряжение меняется в Ryzen Master, если это поддерживается. Pulse не сможет отменить эти изменения. Неверные значения могут повредить процессор. Сохраните работу.",
+                "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            Process.Start(new ProcessStartInfo(path){UseShellExecute=true,WorkingDirectory=folder})?.Dispose();
+        }
+        catch (Exception ex) { MessageBox.Show(this,ex.Message,"Не удалось открыть Ryzen Master"); }
     }
 
     void OpenPawnIo()

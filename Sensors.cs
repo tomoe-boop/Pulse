@@ -239,6 +239,8 @@ sealed class Sensors : ISensorSource
         var reasons = TuningProfile.Fields.ToDictionary(f => f.Id, f => f.Id switch
         {
             "ramClock" or "ramVoltage" => "Настраивается в BIOS / UEFI платы.",
+            "cpuVoltage" when cpuName.Contains("Ryzen",StringComparison.OrdinalIgnoreCase) =>
+                "Изменение в AMD Ryzen Master или BIOS / UEFI. Pulse только считывает напряжение.",
             "cpuVoltage" => "Управление напряжением ЦП доступно в BIOS / UEFI.",
             "cpuFan" or "ramFan" when !admin => "Для проверки разъёмов нужны права администратора.",
             "cpuFan" or "ramFan" or "gpuFan" => "Не найден однозначно определённый канал PWM с обратной связью.",
