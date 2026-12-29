@@ -43,7 +43,8 @@ Page custom ShortcutsPage SaveOptions
 !define MUI_FINISHPAGE_TITLE "Pulse установлен"
 !define MUI_FINISHPAGE_TEXT "Приложение готово к работе.$\r$\n$\r$\nЕсли некоторые температуры недоступны, проверьте раздел «Система». Для части датчиков нужен отдельный драйвер PawnIO."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Pulse.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Запустить Pulse"
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchPulse
+!define MUI_FINISHPAGE_RUN_TEXT "Запустить Pulse от имени администратора"
 !insertmacro MUI_PAGE_FINISH
 
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "Удалить Pulse с ПК? Закройте все окна Pulse.$\r$\n$\r$\nБудут удалены приложение, его ярлыки, локальные данные и кэш. Для удаления найденных загрузок потребуется отдельное подтверждение. Отчёты, PawnIO и WebView2 Runtime сохранятся."
@@ -238,3 +239,7 @@ Section "Uninstall"
   ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" remove "$INSTDIR" "$UiMode"' $0
   !insertmacro CheckResult
 SectionEnd
+
+Function LaunchPulse
+  ExecShell "runas" "$INSTDIR\Pulse.exe"
+FunctionEnd
