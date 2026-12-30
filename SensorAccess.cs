@@ -45,6 +45,8 @@ sealed class MonitorFallback
     Task<List<Reading>>? pending;
     List<Reading> cached = [];
     long started;
+    // A cached result keeps the timestamp of its original request.
+    internal long SampleStamp { get; private set; }
 
     public void AppendMissing(List<Reading> rows)
     {
@@ -55,16 +57,16 @@ sealed class MonitorFallback
         long now = Environment.TickCount64;
         if (pending is { IsCompleted:true })
         {
+            SampleStamp = started;
             cached = pending.IsCompletedSuccessfully ? pending.Result : [];
             if (pending.Exception != null) Debug.WriteLine(pending.Exception);
             pending = null;
         }
-        if (now - started <= 6500)
+        if (now - SampleStamp <= 3500)
             foreach (var r in cached)
                 if ((needCpu && Temperatures.Cpu([r]) != null) || (needRam && Temperatures.Ram([r]) != null))
                     rows.Add(r);
         if (pending != null || (started != 0 && now-started < 2000)) return;
-        cached = [];
         started = now;
         pending = Task.Run(()=>Query(needCpu,needRam));
     }

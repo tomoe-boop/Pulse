@@ -23,9 +23,15 @@ sealed partial class Dashboard
     void SaveLoadLog()
     {
         if (load!=null || lastLog.Length==0) return;
+        SaveReport(lastLog);
+    }
+
+    void SaveReport(string[] lines)
+    {
+        if(exiting || load!=null) return;
         using var dialog = new SaveFileDialog { Filter="Pulse log|*.txt",FileName=$"Pulse-{DateTime.Now:yyyyMMdd-HHmmss}.txt" };
         if(dialog.ShowDialog(this)!=DialogResult.OK) return;
-        try { File.WriteAllLines(dialog.FileName,lastLog,Encoding.UTF8); }
+        try { File.WriteAllLines(dialog.FileName,lines,Encoding.UTF8); }
         catch(Exception ex) { MessageBox.Show(this,ex.Message,"Pulse"); }
     }
 
@@ -47,11 +53,15 @@ sealed partial class Dashboard
         long requestedAt=Environment.TickCount64;
         monitor.Refresh();
         Interlocked.Exchange(ref lastContact,Environment.TickCount64);
+        double cpuPeak=0,ramPeak=0;
         string? Check()
         {
             if(Environment.TickCount64-Interlocked.Read(ref lastContact)>4000) return "disconnected";
             if(options.Ram && MemoryCleaner.AvailableMiB() is null or <256) return "memory";
-            return heat.Unsafe(options.Ram,hadRam);
+            var sample=heat;
+            cpuPeak=Math.Max(cpuPeak,sample.Cpu??0);
+            ramPeak=Math.Max(ramPeak,sample.Ram??0);
+            return sample.Unsafe(options.Ram,hadRam);
         }
 
         void Dispatch(object state)
@@ -84,7 +94,9 @@ sealed partial class Dashboard
                 {
                     try { BeginInvoke(()=>
                     {
-                        lastLog=job.Log;
+                        static string Peak(double n)=>n>0?$"{n:F1} °C":"n/a";
+                        lastLog=[tuningState?.machine??"Pulse",
+                            $"Peak CPU={Peak(cpuPeak)}  RAM={Peak(ramPeak)}",..job.Report()];
                         load=null;
                         LoadLimits();
                     }); }

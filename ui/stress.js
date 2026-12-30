@@ -87,7 +87,7 @@ const stress=(()=>{
  }
  function choose(id){
   if(run)return;
-  selected=id;result=null;
+  selected=id;result=null;$('gpuReport').hidden=true;
   for(const b of modesBox.children)b.setAttribute('aria-pressed',String(b.dataset.mode===id));
   if(modes[id].image)$('poster').src=modes[id].image;
   $('sceneTitle').textContent=modes[id].name;
@@ -133,6 +133,12 @@ const stress=(()=>{
   $('progressBar').style.width=pct(elapsed*100/duration())+'%';
   $('speed').textContent=r.frames?'Ø '+fmt(r.frames/elapsed,1)+' FPS':'—';
   result=[reason,r.frames?numbers(r):''].filter(Boolean).join(' · ');
+  const report=['Pulse GPU | '+new Date().toISOString(),r.name,selected+' | '+resolution.value+' px',
+   'Elapsed='+elapsed.toFixed(2)+' s | Frames='+r.frames+' | Peak='+r.peak+' °C',
+   selected==='compute'?'Checks='+r.checked+' | Errors='+r.errors:'Visual workload only. No numerical verification.',
+   finished?'Completed':'Stopped · '+reason].join('\r\n');
+  $('gpuReport').hidden=!host||demo;
+  $('gpuReport').onclick=()=>send('gpu-report:'+report);
   note.dataset.warning=String(!finished);
   refresh();
  }
@@ -192,7 +198,7 @@ const stress=(()=>{
   const now=performance.now();
   run={engine,id:data.gpuId,name:data.gpuName,peak:data.gpuTemp,started:now,lastPaint:now,prev:0,frames:0,
    nextCheck:0,errors:0,checked:0,batch:1};
-  sample();result=null;lock(true);
+  sample();result=null;$('gpuReport').hidden=true;lock(true);
   note.removeAttribute('data-warning');note.textContent='Подготовка первого кадра…';
   $('speed').textContent='—';$('phase').textContent='Тест идёт';
   $('elapsed').textContent='00:00 / '+clock(duration());

@@ -22,7 +22,7 @@ const tuning=(()=>{
   return `<div class="tuneField">
    <div class="row"><label title="${esc(f.source)}" for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
    <output for="${f.id}" id="${f.id}Value"></output></div>
-   ${f.id==='cpuVoltage'&&!demo?`<small class="voltageSource">${esc(f.source)} · ${f.unit==='PSM'?'Шаги кривой':f.unit==='мкВ'?'Уставка P0':'Смещение'}</small>`:''}
+   ${f.id==='cpuVoltage'&&!demo?`<small class="voltageSource">${esc(f.source)} · ${f.unit==='PSM'?'Шаги кривой':f.unit==='мкВ'?'Уставка P0':'Смещение'} · Исходное значение ${display(f,f.max)}</small>`:''}
    <div class="tuneTrack"><input type="range" id="${f.id}" min="${f.min/factor}" max="${f.max/factor}" step="${f.step/factor}">
    <span class="savedTick" hidden></span></div>
    <div class="scale row"><span>${display(f,f.min)}</span><span id="${f.id}Reading"></span><span>${display(f,f.max)}</span></div>
@@ -182,7 +182,7 @@ const tuning=(()=>{
    <circle cx="${last}" cy="${y}" r="3" fill="currentColor"/>`:''}`;
  }
  function vcore(){
-  for(const [group,names] of [['cpu',['Core (SVI2 TFN)','Core (SVI3 TFN)','CPU Core','CPU VCore']],['board',['CPU VCore','Vcore']]]){
+  for(const [group,names] of [['cpu',['Core (SVI2 TFN)','Core (SVI3 TFN)','CPU Core Voltage (SVI2 TFN)','CPU VDDCR_VDD Voltage (SVI3 TFN)','Vcore','CPU Core','CPU VCore']],['board',['CPU VR VOUT','CPU VCore','Vcore']]]){
    for(const name of names){
     const row=(data.rows||[]).find(r=>r.group===group&&r.kind==='Voltage'&&r.name.toLowerCase()===name.toLowerCase()&&valid(r.value)&&r.value>0&&r.value<3);
     if(row)return row;
@@ -227,7 +227,7 @@ const tuning=(()=>{
    el.classList.toggle('limitReached',atLimit);
    el.textContent=valid(n)?(paused?'Пауза ':atLimit?'⚠ ':'Сейчас ')+reading:'';
    if(f.id==='cpuVoltage'&&$('openVoltageTool')&&valid(n))el.textContent=(paused?'Пауза · ':'Датчик · ')+vcore().name;
-   if(f.id==='cpuVoltage'&&!$('openVoltageTool')&&valid(n)&&!demo)el.textContent='Vcore · '+reading;
+   if(f.id==='cpuVoltage'&&!$('openVoltageTool')&&valid(n)&&!demo)el.textContent=vcore().name+' · '+reading;
    el.title=valid(n)?'По датчику — '+reading:'';
   }
  }

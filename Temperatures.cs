@@ -8,7 +8,7 @@ static class Temperatures
 {
     // LHM 0.9.6 also classifies DIMM limits, sensor resolution and CPU headroom as Temperature.
     static readonly Regex Metadata = Pattern(@"limit|resolution|threshold|distance|offset|margin|tj\s*max|critical|hysteresis");
-    static readonly Regex CpuCore = Pattern(@"^(?:CPU )?(?:[PE][ -]?)?Core(?:s)?(?:\s*#?\d+)?(?:\s*\((?:Tdie|Tctl|average)\))?$|^CCD(?:s Max|\s*#?\d+)\s*\(Tdie\)$");
+    static readonly Regex CpuCore = Pattern(@"^(?:CPU )?(?:[PE][ -]?)?Core(?:s)?(?:\s*#?\d+)?(?:\s*\((?:Tdie|Tctl|average)\))?$|^(?:CPU )?CCD(?:s Max|\s*#?\d+)\s*\(Tdie\)$");
     static readonly Regex BoardCpu = Pattern(@"^CPU(?:\s*#?\d+)?(?: Package| Diode| Die| Core| \(PECI\)| PECI)?(?: Temp(?:erature)?)?$");
     static readonly Regex Dimm = Pattern(@"^(?:DDR[345]?\s+)?(?:DIMM|DRAM|RAM|DDR[345])(?:[ _-]*#?[A-H]?\d+)?(?: Temp(?:erature)?)?$");
     static Regex Pattern(string expression) => new(expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -53,7 +53,7 @@ static class Temperatures
 
     public static Reading? Ram(IEnumerable<Reading> rows)
     {
-        var temperatures = rows.Where(IsMeasurement);
+        var temperatures = rows.Where(r=>IsMeasurement(r) && r.value is >0 and <=125);
         // SPD channel 0 is the live module reading. Never use channels 1..5 as measurements.
         return temperatures.Where(r => r.group == "ram" &&
                 (!r.id.Contains("/memory/dimm/", StringComparison.OrdinalIgnoreCase) || r.id.EndsWith("/temperature/0", StringComparison.OrdinalIgnoreCase)))

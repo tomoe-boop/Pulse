@@ -26,6 +26,18 @@ static Reading T(string group, string name, double? value, string id = "") =>
 static Reading Dimm(int slot, int channel, string name, double? value) =>
     T("ram", name, value, $"/memory/dimm/{slot}/temperature/{channel}");
 
+Check(Temperatures.HottestCpu([T("cpu","CPU CCD1 (Tdie)",78)])==78,"AMD CCD prefix");
+Check(Temperatures.Ram([Dimm(0,0,"DIMM",0),Dimm(1,0,"DIMM",150)])==null,"Invalid DIMM readings");
+var releaseJson=JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v1.18.0",
+    assets=new[]{new{name="Pulse-Setup.exe",size=5000,digest="sha256:"+new string('a',64),
+    browser_download_url="https://github.com/tomoe-boop/Pulse/releases/download/v1.18.0/Pulse-Setup.exe"}}});
+Check(ReleaseInfo.Parse(releaseJson,new Version(1,17,0))?.Size==5000,"Official newer setup");
+Check(ReleaseInfo.Parse(releaseJson,new Version(1,18,0))==null,"No same version update");
+foreach(var bad in new[]{releaseJson.Replace("github.com","example.org"),releaseJson.Replace("sha256:","md5:")})
+{
+    try{ReleaseInfo.Parse(bad,new Version(1,17,0));throw new Exception("Invalid release accepted");}
+    catch(InvalidDataException){}
+}
 Reading[] limits = [
     Dimm(0, 1, "Temperature Sensor Resolution", 0.5), Dimm(0, 2, "Thermal Sensor Low Limit", 0),
     Dimm(0, 3, "Thermal Sensor High Limit", 85), Dimm(0, 4, "Thermal Sensor Critical Low Limit", -2),

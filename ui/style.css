@@ -699,3 +699,8 @@ html:not([data-gpu-model=halo]) .gpuArt .haloLights{display:none}
 .voltageSource{display:block;color:var(--muted);font-size:11px;margin:6px 0}
 
 .voltageActions:has(#openVoltageTool[hidden]){grid-template-columns:1fr}
+#updates {margin:12px 0}
+#updates .option {margin-bottom:10px}
+#updateStatus {display:block;margin:6px 0;overflow-wrap:anywhere}
+#updateStatus:empty {display:none}
+#gpuReport {margin-top:8px}

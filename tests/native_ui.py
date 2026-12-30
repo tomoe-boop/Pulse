@@ -38,7 +38,7 @@ with sync_playwright() as pw:
         assert p.is_disabled('[data-target=gpu]')
         return json.loads(p.evaluate("messages.filter(m=>m.startsWith('load-start:')).at(-1).slice(11)"))
     def state(final=False):
-        p.evaluate("""final=>postSample({type:'load-state',status:final?'stopped':'running',final,
+        p.evaluate("""final=>postSample({type:'load-state',status:final?'stopped':'running',mode:'mixed',final,
           elapsed:6.5,progress:.25,cycle:3,pattern:'mixed',speed:2.5,errors:3,last:'worker=2'})""",final)
     assert start()==dict(mode='mixed',threads=7,seconds=30,amount=1,percent=True,cycles=1)
     state()
@@ -70,6 +70,12 @@ with sync_playwright() as pw:
     p.click('#pixelFont')
     p.select_option('#language','en')
     assert p.inner_text('#prefsTitle')=='Settings'
+    assert not p.is_checked('#checkUpdates')
+    p.click('#checkNow')
+    assert p.evaluate("messages.at(-1)==='check-update'")
+    p.click('#checkUpdates')
+    assert p.evaluate("JSON.parse(messages.at(-1).slice(6)).checkUpdates")
+    p.click('#checkUpdates')
     assert p.get_attribute('html','lang')=='en'
     # Hardware messages are supplied by C# after the page is already in English.
     p.evaluate('''() => {

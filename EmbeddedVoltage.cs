@@ -28,7 +28,7 @@ internal static class EmbeddedVoltage
         // Vermeer single CCD only. Use physical slots, including harvested dies.
         uint down=(fuse1>>30)|((fuse2&63)<<2);
         if(cores is not (6 or 8) || down!=0xfe || disabled==uint.MaxValue ||
-           BitOperations.PopCount(~disabled&255)!=cores) throw new InvalidOperationException(Incompatible);
+           BitOperations.PopCount(~disabled&255)!=cores) throw new InvalidOperationException("Топология ядер отличается от профиля Vermeer с одним CCD.");
         return Enumerable.Range(0,8).Where(i=>(disabled&(1u<<i))==0).Select(i=>(uint)i<<20).ToArray();
     }
 
@@ -40,7 +40,7 @@ internal static class EmbeddedVoltage
             uint raw=read(slot);
             int value=unchecked((short)raw);
             if((slot!=0 && raw==slot) || (raw>0xffff && raw!=unchecked((uint)value)) || value is < -30 or > 30)
-                throw new InvalidOperationException(Incompatible);
+                throw new InvalidOperationException("SMU не подтвердил чтение сдвига ядра.");
             if(first.HasValue && first!=value)
                 throw new InvalidOperationException("Сдвиги ядер различаются. Общая регулировка отключена.");
             first=value;
@@ -53,9 +53,11 @@ internal static class EmbeddedVoltage
     internal static HardwareKnob Bind(bool amd,Func<int> read,Action<int,int> change,Func<bool> safe)
     {
         int baseline=read(),known=baseline;
-        if(read()!=baseline || (amd ? baseline is < -25 or >0 : baseline!=0))
-            throw new InvalidOperationException(Incompatible);
-        int min=baseline-(amd?5:20);
+        if(read()!=baseline) throw new InvalidOperationException(Changed);
+        if(amd ? baseline is <= -30 or >0 : baseline!=0)
+            throw new InvalidOperationException(amd ? $"AMD · PSM {baseline} · required −29…0" :
+                $"Intel · {baseline*1000m/1024:F3} mV · required 0 mV");
+        int min=amd ? Math.Max(-30,baseline-5) : -20;
         void Set(int target)
         {
             if(target<min || target>baseline || (target!=baseline && !safe()))

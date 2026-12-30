@@ -25,8 +25,10 @@ internal sealed class PawnVoltage : IDisposable
     static long Call(PawnIo module,string operation,long[] args,int count)
     {
         var result=new long[count];
-        if(!module.IsLoaded || module.ExecuteHr(operation,args,(uint)args.Length,result,(uint)count,out uint n)!=0 || n!=count)
-            throw new InvalidOperationException(Failed);
+        if(!module.IsLoaded) throw new InvalidOperationException(Failed);
+        int status=module.ExecuteHr(operation,args,(uint)args.Length,result,(uint)count,out uint n);
+        if(status!=0 || n!=count)
+            throw new InvalidOperationException($"PawnIO · {operation} · HRESULT 0x{status:X8} · {n}/{count}");
         return count==0?0:result[0];
     }
 
@@ -71,8 +73,14 @@ internal sealed class PawnVoltage : IDisposable
         uint Query(byte id,uint arg=0)=>(uint)Call(smu,"ioctl_send_smu_command",[id,arg,0,0,0,0,0],6);
         void Check()
         {
-            if(Call(smu,"ioctl_get_code_name",[],1)!=11 || Query(8) is not (0x380804 or 0x380805) ||
-                (Query(0x6f)&5)!=5) throw new InvalidOperationException(Incompatible);
+            if(Call(smu,"ioctl_get_code_name",[],1)!=11)
+                throw new InvalidOperationException("PawnIO не подтвердил Vermeer.");
+            uint table=Query(8);
+            if(table is not (0x380804 or 0x380805))
+                throw new InvalidOperationException($"Vermeer · Неизвестная версия таблицы SMU 0x{table:X}");
+            uint caps=Query(0x6f);
+            if((caps&5)!=5)
+                throw new InvalidOperationException($"AMD · BIOS не подтвердил доступ к PBO / Curve Optimizer (0x{caps:X})");
         }
         var slots=Locked(gate,()=>{
             Check();
@@ -133,7 +141,7 @@ internal sealed class PawnVoltage : IDisposable
         int Read()
         {
             uint raw=Exchange(0x8000001000000000UL);
-            if((raw&0x1fffff)!=0) throw new InvalidOperationException(Incompatible);
+            if((raw&0x1fffff)!=0) throw new InvalidOperationException("Intel требует штатного режима напряжения и множителя.");
             return unchecked((int)raw)>>21;
         }
         void Change(int previous,int target)=>Session(()=>{

@@ -212,11 +212,14 @@ sealed partial class Dashboard : CaptionForm
                         Text = preferences.Language=="en" ? "Pulse — PC monitor" : "Pulse — Мониторинг компьютера";
                         reader = Task.Run(() => monitor.Run(stop.Token));
                         _ = SendArtworkAsync(false,preferences.GpuModel);
+                        if(preferences.CheckUpdates) _ = CheckUpdates(true);
                         break;
                     case "stress-posters": _ = SendArtworkAsync(true); break;
                     case "uninstall": BeginInvoke(Uninstall); break;
                     case "load-stop": load?.Stop("stopped"); break;
-                    case "load-log": SaveLoadLog(); break;
+                    case "load-log": BeginInvoke(SaveLoadLog); break;
+                    case "check-update": _ = CheckUpdates(false); break;
+                    case string report when report.StartsWith("gpu-report:",StringComparison.Ordinal) && report.Length<8192: BeginInvoke(()=>SaveReport([report[11..]])); break;
                     case "load-alive": Interlocked.Exchange(ref lastContact,Environment.TickCount64); break;
                     case string request when request.StartsWith("load-start:",StringComparison.Ordinal) && request.Length<=512:
                         BeginLoad(request[11..]); break;

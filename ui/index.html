@@ -91,7 +91,7 @@
    <p class="loadLimit" id="loadLimit"></p>
    <div id="loadActions"><button id="nativeStart" class="primary"><i data-i="play"></i>Запустить тест</button>
    <button id="nativeStop" class="primary" hidden><i data-i="stop"></i>Остановить</button>
-   <button id="nativeLog" class="outlined" hidden>Журнал ошибок</button></div>
+   <button id="nativeLog" class="outlined" hidden>Сохранить отчёт</button></div>
    <p role="status" id="loadWarning"></p>
   </article>
   <article class="loadMonitor">
@@ -139,6 +139,7 @@
     <button class="primary" id="stopTest" hidden><i data-i="stop"></i>Остановить</button>
    </div>
    <p role="status" id="testNote"></p>
+   <button class="outlined" id="gpuReport" hidden>Сохранить отчёт</button>
   </article>
   <article class="telemetry">
    <div class="testDevice"><h2><i data-i="gpu"></i>Видеокарта</h2><div id="testGpu"></div><div id="testArt"></div></div>
@@ -181,7 +182,8 @@
 <div class="option"><span>Интервал обновления</span><label class="select"><select id="rate" aria-label="Интервал обновления"><option value="1000">1 сек</option><option value="2000">2 сек</option><option value="5000">5 сек</option></select><i data-i="chevron"></i></label></div>
 <div class="option"><span>Единицы температуры</span><div class="toggle"><button class="active" data-unit="C">°C</button><button data-unit="F">°F</button></div></div>
 <p id="prefMessage" role="status">Настройки сохраняются автоматически.</p>
-<p id="about">Pulse 1.16.0 · LibreHardwareMonitor</p>
+<p id="about">Pulse 1.17.0 · LibreHardwareMonitor</p>
+<div id="updates" hidden><label class="option" for="checkUpdates"><span>Проверять GitHub при запуске</span><input id="checkUpdates" role="switch" type="checkbox"></label><button class="outlined" id="checkNow">Проверить обновления</button><small id="updateStatus" role="status"></small></div>
 <div id="removal" hidden>
 <button id="uninstall" class="outlined"><i data-i="trash"></i>Удалить Pulse с ПК</button>
 <p>Приложение запросит подтверждение. Отчёты и драйвер PawnIO сохранятся.</p>

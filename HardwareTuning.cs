@@ -62,6 +62,7 @@ internal sealed class HardwareTuning
     readonly HashSet<string> active = [], uncertain = [];
     readonly HashSet<string> unreadable = [];
     long nextProtectionRetry;
+    long nextVoltageRead;
     int? pendingVoltage;
     readonly Dictionary<string,string> reasons;
     readonly Func<string,bool> thermalSafe;
@@ -343,6 +344,12 @@ internal sealed class HardwareTuning
             try
             {
                 if (!thermalSafe(id) || uncertain.Contains(id) || (k.Fan && k.Read() != current[id])) return Reset(true);
+                if(id=="cpuVoltage" && k.Source.StartsWith("Pulse · PawnIO",StringComparison.Ordinal)
+                    && Environment.TickCount64>=nextVoltageRead)
+                {
+                    nextVoltageRead=Environment.TickCount64+5000;
+                    if(k.Read()!=current[id]) return Reset(true);
+                }
             }
             catch { return Reset(true); }
         }

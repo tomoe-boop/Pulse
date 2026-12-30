@@ -52,6 +52,7 @@ internal static class StressChecks
             {
                 if(step is 0 or 64 or 128 or 130 or 131) ((ulong*)buffer)[511]^=1;
             });
+            Check(job.Report().Contains("Bit 0 (LSB=0) = 5"),"bit counter in RAM report");
             Check(job.Errors==5 && job.Log.All(s=>s.Contains("offset=0xFF8")),"detect corrupt RAM across patterns");
         }
         finally { NativeMemory.Free((void*)buffer); }

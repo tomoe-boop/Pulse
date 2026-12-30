@@ -5,6 +5,9 @@ const english=new Map(`Мониторинг компьютера|PC monitor
 Не подтверждена поддержка регулировки процессором или прошивкой.|CPU or firmware support for tuning was not confirmed.
 Настройки изменились вне Pulse. Повторите проверку после перезапуска.|External changes detected. Restart Pulse and check again.
 Сдвиги ядер различаются. Общая регулировка отключена.|Different core offsets detected. All-core adjustment disabled.
+Intel требует штатного режима напряжения и множителя.|Intel requires default voltage and ratio modes.
+Топология ядер отличается от профиля Vermeer с одним CCD.|Core topology differs from the single-CCD Vermeer profile.
+SMU не подтвердил чтение сдвига ядра.|SMU could not confirm the core offset.
 Процессор не подтвердил изменение.|The CPU did not confirm the change.
 PawnIO не подтвердил операцию. Проверьте драйвер, права и поддержку BIOS.|PawnIO did not confirm the operation. Check driver, privileges and BIOS support.
 Проверьте доступ к встроенному регулятору или установленной утилите. Данные датчика показаны отдельно.|Check access to built-in controls or the installed utility. Sensor readings are shown separately.
@@ -13,6 +16,7 @@ PawnIO не подтвердил операцию. Проверьте драйв
 Видеокарта не найдена|No GPU detected
 Физическая память|Physical memory
 ОЗУ · напряжение по SMBIOS|RAM · SMBIOS voltage
+Пик температуры ядер и кристалла|Hottest CPU junction this sample
 Датчики оборудования|Hardware sensors
 Диски|Drives
 Плата|Motherboard
@@ -375,7 +379,9 @@ Windows попробует освободить часть памяти Pulse и
 Потоки|Threads
 Запустить тест|Start test
 Остановить|Stop
-Журнал ошибок|Error log
+Сохранить отчёт|Save report
+Проверять GitHub при запуске|Check GitHub at startup
+Проверить обновления|Check for updates
 Температура ЦП|CPU temperature
 Температура ОЗУ|RAM temperature
 Цикл|Cycle
@@ -549,6 +555,10 @@ PawnIO доступен|PawnIO available
 Изменение Curve Optimizer недоступно.|Curve Optimizer change unavailable.
 Ryzen Master не найден. Запустите установщик Pulse и выберите утилиту AMD.|Ryzen Master missing. Run Pulse Setup and select the AMD utility.
 Ryzen Master установлен без доступного CLI. Измените напряжение в утилите AMD. Показание Vcore доступно только для чтения.|Ryzen Master is installed without an accessible CLI. Adjust voltage in the AMD utility. Vcore is read-only.
+PawnIO не подтвердил Vermeer.|PawnIO did not confirm Vermeer.
+Неизвестная версия таблицы SMU|Unknown SMU table version
+BIOS не подтвердил доступ к|BIOS did not confirm access to
+Исходное значение|Initial value
 Проверить управление|Check controls
 Шаги кривой|Curve steps
 Уставка P0|P0 setpoint

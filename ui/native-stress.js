@@ -41,7 +41,7 @@ const nativeStress=(()=>{
   $('loadErrors').textContent=last?.errors??0;
   $('loadErrors').classList.toggle('hasErrors',last?.errors>0);
   $('loadErrorDetail').textContent=last?.last||'';
-  $('nativeLog').hidden=busy||!last?.errors;
+  $('nativeLog').hidden=busy||!last?.final||!last?.mode;
   $('loadBackend').textContent=ram()?(last?.bytes?val(last.bytes/1048576,'МБ'):'NativeMemory'):(limits?.backend||'AVX2 / Vector<T>');
  }
  function refresh(){

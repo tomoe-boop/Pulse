@@ -104,8 +104,12 @@ function applyAppearance(){
  $('motion').parentElement.firstElementChild.textContent=reduced.matches?'Анимации отключены в системе':'Анимации';
  all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
 }
+$("updates").hidden=!host||demo;
+$("checkUpdates").checked=saved?.checkUpdates===true;
+$("checkUpdates").onchange=savePrefs;
+$("checkNow").onclick=()=>send("check-update");
 function savePrefs(){
- const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel,language});
+ const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel,language,checkUpdates:$("checkUpdates").checked});
  if(host)send('prefs:'+json);
  if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
 }
@@ -486,12 +490,13 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.16.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.17.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();
 }else if(host){
  host.addEventListener('message',({data:payload})=>{
+  if(payload.type==="update-state"){$("checkNow").disabled=payload.busy;$("updateStatus").textContent=payload.text;return}
   if(payload.type==='load-state'||payload.type==='load-limits')nativeStress.receive(payload);
   else if(payload.type==='fans'){
    const model=payload.model??'gpu';

@@ -263,7 +263,7 @@ with sync_playwright() as pw:
     assert not p.locator('#snowfall span').count() and p.is_disabled('#snow')
     assert p.get_attribute('html','data-motion')=='off'
     prefs=p.evaluate('JSON.parse(messages.at(-1).slice(6))')
-    assert prefs=={'theme':'plum','language':'ru','pixelFont':True,'gpuModel':'halo','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
+    assert prefs=={'theme':'plum','language':'ru','checkUpdates':False,'pixelFont':True,'gpuModel':'halo','motion':False,'snow':True,'oled':True,'rate':5000,'unit':'C'}
     p.evaluate("postSample({type:'preferences-error',message:'Ошибка сохранения'})")
     assert p.inner_text('#prefMessage')=='Ошибка сохранения'
     p.keyboard.press('Escape')

@@ -44,6 +44,24 @@ internal sealed class NativeStress(LoadOptions options,long bytes,Func<string?> 
     internal CancellationToken Token => cancel.Token;
     internal long Errors => Interlocked.Read(ref count);
     internal string[] Log => errors.ToArray();
+    readonly long[] changedBits=new long[64];
+    internal string[] Report()
+    {
+        var lines=new List<string>{
+            $"Pulse | {DateTimeOffset.Now:O} | {options.Mode}",
+            $"Status={reason??"done"}  Elapsed={clock.Elapsed}  Threads={options.Threads}  Errors={Errors}",
+            options.Ram ? $"MiB={bytes/1048576}  Requested cycles={options.Cycles}" :
+                $"Backend={CpuStress.Backend}  Requested seconds={options.Seconds}",
+            $"Average={Interlocked.Read(ref work)/1e9/Math.Max(.001,clock.Elapsed.TotalSeconds):F3} {(options.Ram?"GB/s":"GFLOPS")}"
+        };
+        if(options.Ram){
+            lines.Add("Offsets are relative to the test buffer. They do not identify a DIMM.");
+            for(int i=0;i<64;i++) if(changedBits[i]>0) lines.Add($"Bit {i} (LSB=0) = {changedBits[i]}");
+        }
+        else if(options.Mode=="fft") lines.Add("Heat workload only. No mixed-mode result verification.");
+        lines.AddRange(Log);
+        return lines.ToArray();
+    }
     internal void Add(long amount) => Interlocked.Add(ref work,amount);
     internal void Progress(int worker,long cycle,int pattern) =>
         Volatile.Write(ref positions[worker],(cycle-1)*RamStress.Steps + pattern+1);
@@ -52,9 +70,13 @@ internal sealed class NativeStress(LoadOptions options,long bytes,Func<string?> 
     {
         long n=Interlocked.Increment(ref count);
         // Keep counting during an error storm without exhausting system memory.
+        ulong delta=expected^actual;
+        if(options.Ram)
+            for(ulong bits=delta;bits!=0;bits&=bits-1)
+                Interlocked.Increment(ref changedBits[System.Numerics.BitOperations.TrailingZeroCount(bits)]);
         if (n>4096) return;
         errors.Enqueue($"#{n} t={clock.ElapsedMilliseconds}ms worker={worker+1} cycle={cycle} {pattern} " +
-            $"{(options.Ram?"offset":"seed")}=0x{offset:X} expected=0x{expected:X16} actual=0x{actual:X16}");
+            $"{(options.Ram?"offset":"seed")}=0x{offset:X} expected=0x{expected:X16} actual=0x{actual:X16} xor=0x{delta:X16}");
         if (n==4096) errors.Enqueue("Log limit reached (4096). Counter remains active.");
     }
 

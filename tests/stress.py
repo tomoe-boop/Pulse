@@ -151,6 +151,9 @@ with sync_playwright() as pw:
         else:
             page.evaluate(action)
         assert page.evaluate('disposals') == n
+        if action == "finish":
+            page.click("#gpuReport")
+            assert page.evaluate("messages.at(-1).startsWith('gpu-report:Pulse GPU') && messages.at(-1).includes('Checks=')")
         assert not page.locator('#renderTarget canvas').count()
         submitted = page.evaluate('submits')
         page.wait_for_timeout(40)

@@ -19,6 +19,8 @@ internal static class EmbeddedChecks
             Vermeer("AMD Ryzen 5 5600",25,80)==0,"AMD family gate");
         Check(IntelDesktop("Intel(R) Core(TM) i7-10700K",6,165) &&
             !IntelDesktop("Intel Core i7-10700F",6,165) && !IntelDesktop("Intel Core i7-10700K",6,158),"Intel family gate");
+        Check(Bind(true,()=>-28,(_,_)=>{},()=>true).Min==-30,"Clamp against PSM floor");
+        Reject(()=>Bind(true,()=>-30,(_,_)=>{},()=>true));
         var slots=Slots(6,0x80400000,63,0x24);
         Check(slots.SequenceEqual(new uint[]{0,1,3,4,6,7}.Select(i=>i<<20)),"Physical core slots");
         Reject(()=>Slots(6,0x80400000,63,0));

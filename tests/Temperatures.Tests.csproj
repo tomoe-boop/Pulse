@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../NetworkMeter.cs;../NativeStress.cs;../RamStress.cs;../CpuStress.cs" />
+    <Compile Include="../NetworkMeter.cs;../ReleaseInfo.cs;../NativeStress.cs;../RamStress.cs;../CpuStress.cs" />
     <Compile Include="../CpuVoltage.cs;../CpuPackage.cs" />
     <Compile Include="../VoltageControls.cs;../EmbeddedVoltage.cs" />
     <Compile Include="../XtuOffset.cs" />

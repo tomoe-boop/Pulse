@@ -268,7 +268,7 @@ sealed class Sensors : ISensorSource
         var g = rows.Where(r => r.group == "gpu" && gpuId != null && r.id.StartsWith(gpuId, StringComparison.Ordinal)).ToList();
         static double? Find(List<Reading> source, string kind, params string[] names)
         {
-            foreach (var name in names) if (source.FirstOrDefault(r => r.kind == kind && r.name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } row) return row.value;
+            foreach (var name in names) if (source.FirstOrDefault(r => r.kind == kind && r.value is double v && double.IsFinite(v) && (kind switch { "Load"=>v is >=0 and <=100, "Temperature"=>v is >0 and <=150, "Power" or "Clock"=>v>=0, _=>true }) && r.name.Trim().Equals(name, StringComparison.OrdinalIgnoreCase)) is { } row) return row.value;
             return null;
         }
         var gpuTemp = Find(g,"Temperature","GPU Core","GPU Temperature","GPU Edge","GPU Package","GPU");
@@ -283,7 +283,10 @@ sealed class Sensors : ISensorSource
         var ramSensor = Temperatures.Ram(rows);
         var cpuTemp = cpuSensor?.value;
         var ramTemp = ramSensor?.value;
-        HeatChanged?.Invoke(new HeatSample(Temperatures.HottestCpu(c) ?? cpuTemp, ramTemp, loadStamp));
+        var hottest=Temperatures.HottestCpu(c);
+        if(hottest==null && cpuSensor?.id.StartsWith("wmi/",StringComparison.Ordinal)==true)
+            loadStamp=Math.Min(loadStamp,fallback.SampleStamp);
+        HeatChanged?.Invoke(new HeatSample(hottest ?? cpuTemp, ramTemp, loadStamp));
         long now = Environment.TickCount64;
         if (now >= nextCheck)
         {
@@ -297,6 +300,7 @@ sealed class Sensors : ISensorSource
         info["Датчик ЦП"] = Source(cpuSensor);
         info["Датчик ОЗУ"] = Source(ramSensor);
         Tuning ??= Discover(hardware,gpu);
+        info["Пик температуры ядер и кристалла"] = temperatures["cpuFan"] is double hottest ? $"{hottest:F1} °C" : "Нет показаний";
         var clocks = CpuMetrics.Clocks(c);
         var windows = processor.Read(clocks.Average == null);
         var cpuLoad = windows.load;
@@ -318,7 +322,7 @@ sealed class Sensors : ISensorSource
         Metric("peak","Максимум среди ядер",clocks.Peak);
         Metric("effective","Средняя эффективная частота",clocks.Effective);
         var gpuLoad = Find(g, "Load", "GPU Core", "D3D 3D", "GPU 3D", "GPU Utilization")
-            ?? g.Where(r => r.kind == "Load" && r.name.Contains("3D")).Max(r => r.value);
+            ?? g.Where(r => r.kind == "Load" && r.value is >=0 and <=100 && r.name.Contains("3D")).Max(r => r.value);
 
         // Keep the telemetry source and the 3D adapter unambiguous. Never pair
         // a second identical card with the first card's temperature readings.
