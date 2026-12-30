@@ -29,11 +29,21 @@ static Reading Dimm(int slot, int channel, string name, double? value) =>
 Check(Temperatures.HottestCpu([T("cpu","CPU CCD1 (Tdie)",78)])==78,"AMD CCD prefix");
 Check(Temperatures.Ram([Dimm(0,0,"DIMM",0),Dimm(1,0,"DIMM",150)])==null,"Invalid DIMM readings");
 var releaseJson=JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v1.18.0",
-    assets=new[]{new{name="Pulse-Setup.exe",size=5000,digest="sha256:"+new string('a',64),
+    assets=new[]{new{name="Pulse-Setup.exe",state="uploaded",size=5000,digest="sha256:"+new string('a',64),
     browser_download_url="https://github.com/tomoe-boop/Pulse/releases/download/v1.18.0/Pulse-Setup.exe"}}});
 Check(ReleaseInfo.Parse(releaseJson,new Version(1,17,0))?.Size==5000,"Official newer setup");
 Check(ReleaseInfo.Parse(releaseJson,new Version(1,18,0))==null,"No same version update");
-foreach(var bad in new[]{releaseJson.Replace("github.com","example.org"),releaseJson.Replace("sha256:","md5:")})
+var manual=releaseJson.Replace("\"tag_name\":\"v1.18.0\"","\"tag_name\":\"Pulse\",\"name\":\"1.18.0\"")
+    .Replace("/v1.18.0/","/Pulse/").Replace("Pulse-Setup.exe","Pulse-Setup.2.exe");
+Check(ReleaseInfo.Parse(manual,new Version(1,17,0,0))?.Url.AbsolutePath.EndsWith("/Pulse/Pulse-Setup.2.exe")==true,"Manual GitHub release");
+Check(ReleaseInfo.Parse(manual,new Version(1,18,0,0))==null,"Manual release already installed");
+Check(ReleaseInfo.Parse(releaseJson.Replace("v1.18.0","1.18.0"),new Version(1,17,0))!=null,"Bare release version");
+Check(ReleaseInfo.Parse(releaseJson.Replace("uploaded","starter"),new Version(1,18,0))==null,"No asset needed for current version");
+foreach(var bad in new[]{releaseJson.Replace("github.com","example.org"),releaseJson.Replace("sha256:","md5:"),
+    releaseJson.Replace("uploaded","starter"),releaseJson.Replace("Pulse-Setup.exe","Other.exe"),
+    releaseJson.Replace("v1.18.0","v1.18.0-beta"),releaseJson.Replace("false","true"),
+    manual.Replace("1.18.0","../1.18.0"),manual.Replace("/Pulse/Pulse-Setup","/other/Pulse-Setup"),
+    releaseJson.Replace("v1.18.0","Pulse"),releaseJson.Replace("5000","0")})
 {
     try{ReleaseInfo.Parse(bad,new Version(1,17,0));throw new Exception("Invalid release accepted");}
     catch(InvalidDataException){}
