@@ -26,3 +26,12 @@ Mono.Posix.NETStandard 1.0.0 — Microsoft Corporation. See https://www.nuget.or
 
 WCF Client 10.0.652802 — .NET Foundation and contributors, MIT. See WCF.txt.
 https://github.com/dotnet/wcf
+
+PawnIO.Modules 0.2.12 (AMDFamily17, RyzenSMU, IntelMSR)
+Copyright the PawnIO.Modules contributors. Unmodified signed modules.
+LGPL-2.1, see PawnIO-Modules.txt. Source and rebuild instructions:
+https://github.com/namazso/PawnIO.Modules/tree/0.2.12
+The modules are loaded separately by the system driver. For a local
+rebuild replace the modules/*.bin files with compatible signed versions.
+Pulse Setup includes the unmodified official PawnIO Setup 2.2.0.
+https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0

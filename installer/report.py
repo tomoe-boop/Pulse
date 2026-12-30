@@ -18,7 +18,7 @@ if command("git", "status", "--porcelain", "--untracked-files=no"):
     raise SystemExit("Tracked changes do not match HEAD")
 out = root / "artifacts" / "verification"
 out.mkdir(exist_ok=True)
-files = ["artifacts/Pulse-Setup.exe", "artifacts/publish/Pulse.exe",
+files = ["artifacts/PawnIO_setup.exe", "artifacts/Pulse-Setup.exe", "artifacts/publish/Pulse.exe",
          "installer/bin/Release/net472/Pulse.SetupSupport.exe",
          "installer/bin/Release/net472/Pulse.SetupSupport.exe.config"]
 hashes = {Path(p).name: digest(root / p) for p in files}

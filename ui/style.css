@@ -716,3 +716,5 @@ html[data-glass=on][data-oled=on] body :is(header,article,.component,.tuneCard,#
 .network h2{min-width:0}
 #networkAdapter{margin-left:auto;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:12px;font-weight:500}
 .voltageSource{display:block;color:var(--muted);font-size:11px;margin:6px 0}
+
+.voltageActions:has(#openVoltageTool[hidden]){grid-template-columns:1fr}

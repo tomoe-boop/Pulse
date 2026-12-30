@@ -16,7 +16,7 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
-    <Version>1.15.0</Version>
+    <Version>1.16.0</Version>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <Company>Pulse</Company>
     <Description>Мониторинг компьютера</Description>
@@ -29,6 +29,7 @@
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
     <Compile Remove="tests/**/*.cs;installer/**/*.cs" />
     <EmbeddedResource Include="ui/*" />
+    <EmbeddedResource Include="modules/*.bin" LogicalName="Pulse.modules.%(Filename)%(Extension)" />
     <EmbeddedResource Include="licenses/*.txt" />
   </ItemGroup>
   <Target Name="SkipUnusedWebViewWpf" BeforeTargets="ResolveAssemblyReferences">

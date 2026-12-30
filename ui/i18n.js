@@ -2,6 +2,13 @@
 // profiles remain independent of the selected language.
 const english=new Map(`Мониторинг компьютера|PC monitor
 Демонстрация|Demo
+Не подтверждена поддержка регулировки процессором или прошивкой.|CPU or firmware support for tuning was not confirmed.
+Настройки изменились вне Pulse. Повторите проверку после перезапуска.|External changes detected. Restart Pulse and check again.
+Сдвиги ядер различаются. Общая регулировка отключена.|Different core offsets detected. All-core adjustment disabled.
+Процессор не подтвердил изменение.|The CPU did not confirm the change.
+PawnIO не подтвердил операцию. Проверьте драйвер, права и поддержку BIOS.|PawnIO did not confirm the operation. Check driver, privileges and BIOS support.
+Проверьте доступ к встроенному регулятору или установленной утилите. Данные датчика показаны отдельно.|Check access to built-in controls or the installed utility. Sensor readings are shown separately.
+Для этого ЦП нет встроенного профиля. Не найден Ryzen Master CLI.|No built-in profile for this CPU. Ryzen Master CLI missing.
 Центральный процессор|Central processor
 Видеокарта не найдена|No GPU detected
 Физическая память|Physical memory

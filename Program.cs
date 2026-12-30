@@ -361,18 +361,8 @@ sealed partial class Dashboard : CaptionForm
         {
             // Only consider the vendor's fixed Program Files location, never a path from WebView.
             bool intel = tool == "Intel XTU";
-            string url = intel
-                ? "https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html"
-                : "https://www.amd.com/en/products/software/ryzen-master.html";
             string? path=CpuPackage.InstalledApp(intel);
-            if (path == null)
-            {
-                if (MessageBox.Show(this,$"{tool} не найден в стандартной папке. Открыть сайт производителя?",
-                    "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Question) == DialogResult.Yes)
-                    Process.Start(new ProcessStartInfo(url)
-                        { UseShellExecute=true })?.Dispose();
-                return;
-            }
+            if(path==null) return;
             VendorVoltage.Verify(path,intel);
             if (MessageBox.Show(this,$"Открыть {tool}?\n\nНапряжение меняется в {tool}, если это поддерживается. Pulse не сможет отменить эти изменения. Неверные значения могут повредить процессор. Сохраните работу.",
                 "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
@@ -453,7 +443,8 @@ sealed partial class Dashboard : CaptionForm
     void ShowTuning(TuningState state)
     {
         if (exiting) return;
-        state = state with { canElevate = !isAdmin };
+        state = state with { canElevate = !isAdmin, vendorInstalled = state.voltageTool!="" &&
+            CpuPackage.InstalledApp(state.voltageTool=="Intel XTU")!=null };
         if(!state.success) load?.Stop("stopped");
         tuningState = state;
         pending = false;

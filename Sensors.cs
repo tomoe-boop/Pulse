@@ -14,6 +14,7 @@ sealed class Sensors : ISensorSource
     readonly Computer computer = new();
     readonly Dictionary<string, string> info = new();
     readonly NetworkMeter network=new();
+    readonly PawnVoltage voltage=new();
     readonly WindowsCpu processor = new();
     readonly Dictionary<string,long> retryAt = [];
     readonly List<Volume> volumes = [];
@@ -237,7 +238,7 @@ sealed class Sensors : ISensorSource
         return new(knobs,reasons,ThermalSafe,ProfileStore.Windows(identity),cpuName + " · " + info["Материнская плата"])
         {
             VoltageProbe = () => admin && hardware.Count(h=>Group(h)=="cpu")==1
-                ? VendorVoltage.Connect(cpuName,()=>ThermalSafe("cpuVoltage"))
+                ? voltage.Connect(cpuName,()=>ThermalSafe("cpuVoltage"))
                 : throw new InvalidOperationException("Нужны один определённый ЦП и права администратора.")
         };
     }
@@ -376,6 +377,7 @@ sealed class Sensors : ISensorSource
             catch (Exception ex) { Debug.WriteLine(ex); }
         }
         Release(NvidiaTuning.Close);
+        Release(voltage.Dispose);
         Release(amd.Dispose);
         Release(processor.Dispose);
         if (opened) Release(computer.Close);

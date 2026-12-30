@@ -71,7 +71,7 @@ internal static class VendorVoltage
                 string.Equals(original,"AMDRMCLI.exe",StringComparison.OrdinalIgnoreCase)) return path;
         }
         throw new InvalidOperationException(CpuPackage.InstalledApp(false)==null ?
-            "Ryzen Master не найден. Запустите установщик Pulse и выберите утилиту AMD." :
+            "Для этого ЦП нет встроенного профиля. Не найден Ryzen Master CLI." :
             "Ryzen Master установлен без доступного CLI. Измените напряжение в утилите AMD. Показание Vcore доступно только для чтения.");
     }
 

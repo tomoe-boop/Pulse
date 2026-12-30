@@ -12,11 +12,11 @@ internal sealed record TuningOption(string id, string label, string unit, int mi
     string source, int current, bool active, bool fan, bool unknown)
 {
     internal string Format(int n) => fan && n == min || id == "cpuCore" && n == 0 ? "Авто" :
-        unit == "мкВ" ? $"{n / 1000000m:0.00000} В" : unit == "В" ? $"{n / 1000m:0.000} В" : $"{n} {unit}";
+        unit=="1/1024 V" ? $"{n*1000m/1024:0.000} мВ" : unit == "мкВ" ? $"{n / 1000000m:0.00000} В" : unit == "В" ? $"{n / 1000m:0.000} В" : $"{n} {unit}";
 }
 internal sealed record TuningState(TuningOption[] controls, Dictionary<string,string> reasons,
     string message, bool success, bool canElevate = false,
-    Dictionary<string,int>? saved = null, string profile = "", string machine = "")
+    Dictionary<string,int>? saved = null, string profile = "", string machine = "", bool vendorInstalled = false)
 {
     public string type => "tuning-state";
     public string voltageTool => CpuVoltage.Tool(machine.Split('·')[0]);
@@ -122,6 +122,7 @@ internal sealed class HardwareTuning
             if (k.Id!=id || k.Fan || k.Max!=initial || !k.Accepts(initial) || k.Min>=initial ||
                 !(k.Unit=="мкВ" && k.Step==6250 && k.Min>=800000 && k.Max<=1350000 ||
                   k.Unit=="мВ" && k.Step is 1 or 2 or 5 or 10 && k.Min>=-150 && k.Max<=0 ||
+                  k.Unit=="1/1024 V" && k.Step==1 && k.Min==-20 && k.Max==0 ||
                   k.Unit=="PSM" && k.Step==1 && k.Min>=-30 && k.Max<=0 && k.Max-k.Min<=5))
                 throw new InvalidOperationException("Нет допустимого диапазона изменения напряжения.");
             var range=TuningSafety.Bounds(k,initial);

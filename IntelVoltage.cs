@@ -9,11 +9,13 @@ internal static class IntelVoltage
 {
     const string Pipe = "net.pipe://localhost/ExtremeTuningUtility/Tuning";
     const string Incompatible = "Эта версия службы Intel XTU несовместима с Pulse.";
-    internal static HardwareKnob Connect(Func<bool> safe)
-    {
-        var path=VendorVoltage.Roots.SelectMany(root=>new[]{"Drivers","Service","Client",""}
+    static string? ServiceFolder()=>VendorVoltage.Roots.SelectMany(root=>new[]{"Drivers","Service","Client",""}
             .Select(dir=>Path.Combine(root,@"Intel\Intel(R) Extreme Tuning Utility",dir)))
             .FirstOrDefault(dir=>File.Exists(Path.Combine(dir,"XtuCommon.dll")) && File.Exists(Path.Combine(dir,"XtuInterface.dll")));
+    internal static bool HasService()=>ServiceFolder()!=null || CpuPackage.InstalledApp(true)!=null;
+    internal static HardwareKnob Connect(Func<bool> safe)
+    {
+        var path=ServiceFolder();
         if(path==null)
             throw new InvalidOperationException("Не найдены компоненты службы Intel XTU. Доступна ручная настройка в утилите.");
         var common=Path.Combine(path,"XtuCommon.dll");

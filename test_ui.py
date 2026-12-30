@@ -181,7 +181,7 @@ with sync_playwright() as pw:
     assert 'Intel XTU' in p.inner_text('#openVoltageTool')
     p.click('#probeVoltage')
     assert p.evaluate("messages.at(-1)")=='voltage-probe' and p.is_disabled('#probeVoltage')
-    for unit,start,step,label in [('мкВ',1200000,6250,'1,19375 В'),('мВ',0,5,'-5 мВ'),('PSM',-3,1,'-4 PSM')]:
+    for unit,start,step,label in [('мкВ',1200000,6250,'1,19375 В'),('мВ',0,5,'-5 мВ'),('PSM',-3,1,'-4 PSM'),('1/1024 V',0,1,'-0,977 мВ')]:
         option=dict(id='cpuVoltage',label='ЦП',unit=unit,min=start-step*4,max=start,step=step,
                     current=start,active=False,source='test')
         p.evaluate('s=>postSample(s)',dict(type='tuning-state',success=True,controls=[option],reasons={}))

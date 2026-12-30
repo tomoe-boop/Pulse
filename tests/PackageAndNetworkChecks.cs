@@ -10,15 +10,6 @@ internal static class PackageAndNetworkChecks
         {
             if(!valid) throw new Exception(name);
         }
-        foreach(var (cpu,version) in new[]{("AMD Ryzen 5 5600","3.1."),("AMD Ryzen 5 3600","2.14."),
-            ("AMD Ryzen 7 2700X","2.13."),("Intel Core i7-14700K","7.14."),("Intel Core Ultra 9 285K","10.0.")})
-        {
-            var p=CpuPackage.For(cpu);
-            Check(p.Name.Contains(version)&&p.Digest.Length==64 && Convert.FromHexString(p.Digest).Length==32 &&
-                p.Size>40000000 && new Uri(p.Url).Scheme=="https",cpu);
-        }
-        Check(CpuPackage.For("AMD Ryzen 5 5600H")==null && CpuPackage.For("Intel Core i5-12400")==null,"Do not offer unsupported utilities");
-
         var row=typeof(NetworkMeter).GetNestedType("Row",System.Reflection.BindingFlags.NonPublic)!;
         Check(Marshal.SizeOf(row)==1352 && Marshal.OffsetOf(row,"Flags")==1152 &&
             Marshal.OffsetOf(row,"Received")==1208 && Marshal.OffsetOf(row,"Sent")==1280,"Windows SDK row layout");
@@ -41,6 +32,6 @@ internal static class PackageAndNetworkChecks
         Check(live.Adapter.Length==0 || live.Adapter!=second.Adapter || second.Down>=0 && second.Up>=0,"Windows counters");
         Console.WriteLine("Windows network adapter: "+second.Adapter);
 #endif
-        Console.WriteLine("CPU package selection and network counter checks passed");
+        Console.WriteLine("Windows network counter checks passed");
     }
 }

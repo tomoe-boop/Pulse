@@ -1,12 +1,27 @@
 """Package the same portable Pulse binary that the Windows workflow tests."""
 from pathlib import Path
 import os
+import hashlib
+import urllib.request
 import shutil
 import struct
 import subprocess
 import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parent.parent
+# Only the build machine fetches PawnIO. Pulse Setup runs entirely offline.
+driver = root / "artifacts/PawnIO_setup.exe"
+expected = "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032"
+if not driver.exists():
+    url = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        payload = response.read(3410961)
+    if hashlib.sha256(payload).hexdigest() != expected:
+        raise ValueError("Unexpected PawnIO package")
+    driver.write_bytes(payload)
+if hashlib.sha256(driver.read_bytes()).hexdigest() != expected:
+    raise ValueError("Cached PawnIO package does not match the pinned release")
+
 subprocess.run(["dotnet", "build", "installer/Pulse.SetupSupport.csproj", "-c", "Release", "-p:RestoreLockedMode=true"],
                cwd=root, check=True)
 version = ET.parse(root / "Pulse.csproj").findtext(".//Version")

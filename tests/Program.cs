@@ -264,6 +264,7 @@ Check(CpuVoltage.Tool("Intel(R) Core(TM) i7-14700KF")=="Intel XTU" &&
       CpuVoltage.Tool("Intel(R) Core(TM) Ultra 9 285K")=="Intel XTU","Listed Intel models");
 Check(CpuVoltage.Tool("Intel(R) Core(TM) i5-12400F")=="" && CpuVoltage.Tool("Unknown")=="","No unsupported controls");
 VoltageChecks.Run();
+EmbeddedChecks.Run();
 XtuChecks.Run();
 MonitoringChecks.Run();
 Console.WriteLine("Hardware tuning and profile checks passed");

@@ -8,7 +8,7 @@ const tuning=(()=>{
  const state=$('profileState'),apply=$('applyTuning'),reset=$('resetTuning');
  const scale=f=>f.unit==='мкВ'?1000000:f.unit==='В'?1000:1;
  const display=(f,n)=>f.fan&&n===f.min||!demo&&f.id==='cpuCore'&&n===0?'Авто':
-   f.unit==='мкВ'?fmt(n/1000000,5)+' В':fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
+   f.unit==='1/1024 V'?fmt(n*1000/1024,3)+' мВ':f.unit==='мкВ'?fmt(n/1000000,5)+' В':fmt(n/scale(f),f.unit==='В'?3:0)+' '+f.unit;
  const position=(f,n)=>100*(n-f.min)/(f.max-f.min)+'%';
  function slider(f){
   const symbol=f.id==='cpuVoltage'?'bolt':f.id==='cpuMax'?'cpu':{'Вт':'bolt','%':'fan','В':'bolt','°C':'temp','МГц':'wave'}[f.unit];
@@ -22,7 +22,7 @@ const tuning=(()=>{
   return `<div class="tuneField">
    <div class="row"><label title="${esc(f.source)}" for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
    <output for="${f.id}" id="${f.id}Value"></output></div>
-   ${f.id==='cpuVoltage'&&!demo?`<small class="voltageSource">${esc(f.source)} · ${f.unit==='PSM'?'Шаги кривой':f.unit==='мВ'?'Смещение':'Уставка P0'}</small>`:''}
+   ${f.id==='cpuVoltage'&&!demo?`<small class="voltageSource">${esc(f.source)} · ${f.unit==='PSM'?'Шаги кривой':f.unit==='мкВ'?'Уставка P0':'Смещение'}</small>`:''}
    <div class="tuneTrack"><input type="range" id="${f.id}" min="${f.min/factor}" max="${f.max/factor}" step="${f.step/factor}">
    <span class="savedTick" hidden></span></div>
    <div class="scale row"><span>${display(f,f.min)}</span><span id="${f.id}Reading"></span><span>${display(f,f.max)}</span></div>
@@ -111,6 +111,7 @@ const tuning=(()=>{
   applied=Object.fromEntries(fields.map(f=>[f.id,f.current]));
   draft={...applied};
   render(rows);
+  if($('openVoltageTool'))$('openVoltageTool').hidden=payload.vendorInstalled===false;
   $('adminTuning').hidden=!payload.canElevate||active;
   const ready=fields.length?'Доступно '+fields.length+' из '+schema.length:'Нет доступных регуляторов';
   status(!payload.success?'Проверьте настройки':active?'Настройки активны':ready,
