@@ -5,6 +5,8 @@ const nativeStress=(()=>{
  let target='gpu',cpuMode='fft',busy=false,limits=null,last=null,requested=null;
  const active=()=>target!=='gpu', ram=()=>target==='ram';
  const statuses={running:'Тест идёт',done:'Завершено',stopped:'Остановлено',hidden:'Окно скрыто.',
+  cpuStale:'Нет нового замера ЦП. Проверьте обновление датчиков.',
+  cpuMissing:'Нет температуры ЦП. Проверьте PawnIO и права администратора.',
   sensor:'Нужны свежие показания температуры ЦП.',cpuHot:'Достигнут предел температуры ЦП.',
   ramHot:'Достигнут предел температуры ОЗУ.',ramLost:'Потерян датчик ОЗУ.',
   memory:'Недостаточно свободной памяти. Уменьшите объём.',failure:'Ошибка вычислений или запуска потока.',

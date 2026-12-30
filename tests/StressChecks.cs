@@ -19,7 +19,8 @@ internal static class StressChecks
         Check(new HeatSample(85,null,Environment.TickCount64).Unsafe(false,false)=="cpuHot","CPU guard");
         Check(new HeatSample(50,65,Environment.TickCount64).Unsafe(true,false)=="ramHot","RAM guard");
         Check(new HeatSample(50,null,Environment.TickCount64).Unsafe(true,true)=="ramLost","lost DIMM");
-        Check(new HeatSample(50,30,Environment.TickCount64-5000).Unsafe(true,true)=="sensor","stale sample");
+        Check(new HeatSample(50,30,Environment.TickCount64-5000).Unsafe(true,true)=="cpuStale","stale sample");
+        Check(new HeatSample(null,30,Environment.TickCount64).Unsafe(true,true)=="cpuMissing","missing CPU sensor");
 
         foreach(string mode in new[]{"fft","mixed","ram"})
         {

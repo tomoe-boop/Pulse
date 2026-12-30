@@ -24,7 +24,8 @@ internal sealed record HeatSample(double? Cpu, double? Ram, long Stamp)
 {
     internal string? Unsafe(bool memory, bool hadRam)
     {
-        if (Environment.TickCount64-Stamp>3500 || Cpu is not >0) return "sensor";
+        if (Environment.TickCount64-Stamp>3500) return "cpuStale";
+        if (Cpu is not >0) return "cpuMissing";
         if (Cpu>=85) return "cpuHot";
         if (memory && Ram>=65) return "ramHot";
         if (memory && hadRam && Ram is not >0) return "ramLost";
@@ -90,6 +91,7 @@ internal sealed class NativeStress(LoadOptions options,long bytes,Func<string?> 
                 Bind(index);
                 Thread.CurrentThread.Priority=ThreadPriority.AboveNormal;
             }
+            else Thread.CurrentThread.Priority=ThreadPriority.BelowNormal;
             if(options.Ram) RamStress.Run(this,index,ptr,bytes,options.Threads,options.Cycles);
             else if(options.Mode=="fft") CpuStress.Run(this,index);
             else CpuStress.Mixed(this,index);
@@ -123,6 +125,7 @@ internal sealed class NativeStress(LoadOptions options,long bytes,Func<string?> 
         try
         {
             if(!options.Valid || (options.Ram && bytes<options.Threads*16L)) throw new ArgumentException();
+            Token.ThrowIfCancellationRequested();
             if(guard() is string early) { Stop(early);return; }
             Token.ThrowIfCancellationRequested();
             if(options.Ram) data=NativeMemory.Alloc(checked((nuint)bytes));

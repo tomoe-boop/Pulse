@@ -42,7 +42,10 @@ sealed partial class Dashboard
         bool hadRam=initial.Ram>0;
         long bytes=options.Bytes((long)(MemoryCleaner.AvailableMiB()??0));
         if(options.Ram && bytes==0) { Reject("memory");return; }
-        if(initial.Unsafe(options.Ram,hadRam) is string problem) { Reject(problem);return; }
+        if(initial.Unsafe(options.Ram,hadRam) is string problem && problem!="cpuStale")
+        { Reject(problem);return; }
+        long requestedAt=Environment.TickCount64;
+        monitor.Refresh();
         Interlocked.Exchange(ref lastContact,Environment.TickCount64);
         string? Check()
         {
@@ -63,7 +66,18 @@ sealed partial class Dashboard
         // Capture the final log and release the UI lock before a new start.
         loadTask=Task.Factory.StartNew(()=>
         {
-            try { job.Execute(); }
+            try
+            {
+                // Wait off the UI thread for a poll started after confirmation.
+                // Execute handles cancellation and reports the final state.
+                while(heat.Stamp<=requestedAt && Environment.TickCount64-requestedAt<2500)
+                    if(job.Token.WaitHandle.WaitOne(25)) break;
+                var fresh=heat;
+                if(fresh.Stamp<=requestedAt) job.Stop("cpuStale");
+                else if(fresh.Unsafe(options.Ram,hadRam) is string fault) job.Stop(fault);
+                hadRam |= fresh.Ram>0;
+                job.Execute();
+            }
             finally
             {
                 if(!stop.IsCancellationRequested)

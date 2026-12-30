@@ -389,6 +389,8 @@ Windows попробует освободить часть памяти Pulse и
 Тест идёт|Running
 Завершено|Completed
 Остановлено|Stopped
+Нет нового замера ЦП. Проверьте обновление датчиков.|No new CPU reading. Check sensor updates.
+Нет температуры ЦП. Проверьте PawnIO и права администратора.|CPU temperature unavailable. Check PawnIO and administrator rights.
 Нужны свежие показания температуры ЦП.|A recent CPU temperature reading is required.
 Достигнут предел температуры ЦП.|CPU temperature limit reached.
 Достигнут предел температуры ОЗУ.|RAM temperature limit reached.
