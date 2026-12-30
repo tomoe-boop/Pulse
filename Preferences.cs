@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Pulse;
 
 // One per-user setting shared by the installed, portable and basic dashboards.
-internal sealed record Preferences(string Theme = "graphite", bool Motion = true, string Unit = "C", int Rate = 1000, bool Snow = false, bool Oled = false, bool? PixelFont = null, string GpuModel = "gpu", bool Glass = false, string Language = "ru")
+internal sealed record Preferences(string Theme = "graphite", bool Motion = true, string Unit = "C", int Rate = 1000, bool Snow = false, bool Oled = false, bool? PixelFont = null, string GpuModel = "gpu", string Language = "ru")
 {
     internal string WindowTheme => Oled ? "oled" : Theme;
     internal const string Key = @"Software\PulseMonitor";

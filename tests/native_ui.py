@@ -67,7 +67,6 @@ with sync_playwright() as pw:
     assert p.evaluate("messages.slice(-2).join(',')==='load-stop,stress-close'")
     state(True)
     p.click('#settings')
-    p.click('#glass')
     p.click('#pixelFont')
     p.select_option('#language','en')
     assert p.inner_text('#prefsTitle')=='Settings'
@@ -85,10 +84,9 @@ with sync_playwright() as pw:
     p.evaluate('document.querySelector("#testSensorMessage").textContent="Максимум ядра · 3500 МГц"')
     assert p.inner_text('#testSensorMessage')=='Maximum core clock · 3500 MHz'
     prefs=p.evaluate("JSON.parse(messages.at(-1).slice(6))")
-    assert prefs['glass'] and prefs['pixelFont'] and prefs['language']=='en'
+    assert 'glass' not in prefs and prefs['pixelFont'] and prefs['language']=='en'
     for choice in p.locator('[data-choice]').all():
         choice.click()
-        assert p.get_attribute('html','data-glass')=='on'
         assert p.evaluate("""getComputedStyle(document.querySelector('.trioLights path')).stroke===
             getComputedStyle(document.querySelector('.brand svg')).color""")
     p.click('#close')
@@ -105,4 +103,4 @@ with sync_playwright() as pw:
     assert p.get_attribute('#testSensorMessage','title').startswith('XTU заблокировал изменение')
     assert not errors,errors
     browser.close()
-    print('CPU/RAM commands, safeguards, language, glass, pixel font, Trio lighting OK')
+    print('CPU/RAM commands, safeguards, language, pixel font, Trio lighting OK')

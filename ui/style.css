@@ -694,25 +694,6 @@ html:not([data-gpu-model=halo]) .gpuArt .haloLights{display:none}
  #loadStats span,#nativePanel small{font-size:12px}
 }
 
-/* Translucent surfaces inherit the current palette. OLED keeps a black canvas. */
-html[data-glass=on]{--pane:color-mix(in srgb,var(--card) 69%,transparent);--rim:color-mix(in srgb,var(--text) 20%,transparent)}
-html[data-glass=on][data-oled=off] body{
- min-height:100vh;background-attachment:fixed;
- background-image:radial-gradient(ellipse at 6% 9%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 46%),
- radial-gradient(ellipse at 98% 42%,color-mix(in srgb,var(--gpu) 26%,transparent),transparent 50%),
- radial-gradient(ellipse at 35% 110%,color-mix(in srgb,var(--ram) 19%,transparent),transparent 50%)
-}
-html[data-glass=on] body :is(article,dialog,header,#targets,#workloads button,#nativePanel .loadMonitor){
- background:linear-gradient(135deg,#ffffff12,transparent 42%,#ffffff06),var(--pane);
- backdrop-filter:blur(19px) saturate(145%);border-color:var(--rim);
- box-shadow:inset 0 1px 0 #ffffff28,inset 1px 0 0 #ffffff0f,0 10px 30px #0001
-}
-html[data-glass=on] body dialog{--pane:color-mix(in srgb,var(--card) 89%,transparent)}
-html[data-glass=on] body #workloads button[aria-pressed=true]{border-color:var(--accent)}
-html[data-glass=on] body :is(.outlined,.square,.select,.toggle){background:color-mix(in srgb,var(--btn) 74%,transparent);box-shadow:inset 0 1px #ffffff18}
-html[data-glass=on] #stress.running .stage,html[data-glass=on] #nativePanel.working .loadConfig{backdrop-filter:none}
-html[data-glass=on][data-oled=on] body :is(header,article,.component,.tuneCard,#nativePanel .loadMonitor,#prefs){background:#000}
-
 .network h2{min-width:0}
 #networkAdapter{margin-left:auto;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:12px;font-weight:500}
 .voltageSource{display:block;color:var(--muted);font-size:11px;margin:6px 0}

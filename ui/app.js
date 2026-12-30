@@ -45,8 +45,7 @@ let saved=window.pulseSettings;
 if(demo){
  try{saved=JSON.parse(localStorage.getItem('pulse.prefs'))}catch{}
 }
-let language=saved?.language==='en'?'en':'ru',glass=saved?.glass===true;
-$('glass').onchange=e=>{glass=e.target.checked;applyAppearance();savePrefs()};
+let language=saved?.language==='en'?'en':'ru';
 $('language').value=language;
 $('language').onchange=e=>{language=e.target.value;localize();savePrefs()};
 let theme=Object.hasOwn(themes,saved?.theme)?saved.theme:'graphite';
@@ -95,7 +94,6 @@ $('themes').innerHTML=Object.entries(themes).map(([k,name])=>
 function applyAppearance(){
  renderSnow();
  root.dataset.theme=theme;
- root.dataset.glass=glass?'on':'off';$('glass').checked=glass;
  $('pixelFont').checked=pixelFont??(theme==='pixel');
  root.dataset.pixelFont=$('pixelFont').checked?'on':'off';
  root.dataset.oled=oled?'on':'off';
@@ -107,7 +105,7 @@ function applyAppearance(){
  all('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===theme)));
 }
 function savePrefs(){
- const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel,glass,language});
+ const json=JSON.stringify({theme,motion,rate,unit,snow,oled,pixelFont,gpuModel,language});
  if(host)send('prefs:'+json);
  if(demo)try{localStorage.setItem('pulse.prefs',json)}catch{$('prefMessage').textContent='Настройки действуют до закрытия страницы.'}
 }
