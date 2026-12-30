@@ -33,6 +33,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     outputs:
+      components: ${{ steps.components.outputs.artifact-id }}
       setup: ${{ steps.setup.outputs.artifact-id }}
       portable: ${{ steps.portable.outputs.artifact-id }}
     steps:
@@ -133,6 +134,17 @@ jobs:
           path: artifacts/verification/
           if-no-files-found: error
 
+      - name: Collect installed uninstaller and embedded modules for independent scanning
+        id: components
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-Scan-Inputs
+          path: |
+            artifacts/UninstallPulse.exe
+            modules/*.bin
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload Pulse Setup
         id: setup
         uses: actions/upload-artifact@v4
@@ -162,6 +174,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SETUP: ${{ needs.build.outputs.setup }}
+          COMPONENTS: ${{ needs.build.outputs.components }}
           APP: ${{ needs.build.outputs.portable }}
           BEFORE: ${{ github.event.before }}
         run: |
@@ -177,12 +190,26 @@ jobs:
           }
           fetch "$SETUP" setup
           fetch "$APP" portable
+          fetch "$COMPONENTS" inputs
           # One-time check of the reported 1.8.1 release, before it expires.
           if [[ "$BEFORE" == d6282d70165fcd63a0328ea164bd4936866ab406 ]]; then
             fetch 18144121470 previous
             echo "2159b859c5f4a2b83c08844862c3ff576a7935d3dd0618b649aced525082b066  packages/previous.zip" | sha256sum --check
           fi
           sha256sum packages/*.zip | tee archives.txt
+      - name: Verify and unpack the delivered files for additional scans
+        run: |
+          set -eo pipefail
+          mkdir packages/components
+          unzip -j packages/inputs.zip -d packages/components
+          unzip -p packages/setup.zip Pulse-Setup.exe > packages/Pulse-Setup.exe
+          7z e -y -opackages/components packages/Pulse-Setup.exe
+          unzip -p packages/portable.zip Pulse.exe | cmp - packages/components/Pulse.exe
+          echo "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032  packages/components/PawnIO_setup.exe" | sha256sum --check
+          for file in UninstallPulse.exe Pulse.SetupSupport.exe AMDFamily17.bin RyzenSMU.bin IntelMSR.bin; do
+            test -s "packages/components/$file"
+          done
+          sha256sum packages/Pulse-Setup.exe packages/components/* | tee -a archives.txt
       - name: Scan packages offline with ClamAV
         shell: bash
         run: |
@@ -190,7 +217,9 @@ jobs:
           set -o pipefail
           docker pull clamav/clamav:stable
           docker run --rm -v pulse-db:/var/lib/clamav --entrypoint freshclam clamav/clamav:stable || echo "::warning::Using bundled ClamAV signatures after update failure"
-          docker run --rm --network none -v pulse-db:/var/lib/clamav:ro -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --max-filesize=512M --max-scansize=4095M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
+          # NSIS nested uninstaller size estimates can exceed 2 GB. Keep the
+          # same cumulative budget and fail on any remaining scanner limit.
+          docker run --rm --network none -v pulse-db:/var/lib/clamav:ro -v "$PWD/packages:/scan:ro" --entrypoint clamscan clamav/clamav:stable --recursive=yes --max-filesize=4095M --max-scansize=4095M --max-scantime=300000 --alert-exceeds-max=yes /scan 2>&1 | tee scan.txt
           grep -Eq '^Infected files: +0$' scan.txt
       - uses: actions/upload-artifact@v4
         if: always()

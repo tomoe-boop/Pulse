@@ -45,6 +45,9 @@ function Install-Pulse([int]$onDesktop, [int]$inMenu, [switch]$UseRegistration) 
         throw "Setup failed with exit code $($proc.ExitCode)"
     }
     Assert-PulseInstallation $onDesktop $inMenu
+    if (!(Test-Path 'artifacts/UninstallPulse.exe')) {
+        Copy-Item -LiteralPath $remove -Destination 'artifacts/UninstallPulse.exe'
+    }
     Write-Host "Install OK, desktop=$onDesktop, start=$inMenu, flags=$flags"
 }
 function Uninstall-Pulse {
