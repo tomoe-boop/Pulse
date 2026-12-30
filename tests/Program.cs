@@ -13,6 +13,7 @@ if (args is ["--pulse-test-child"])
 }
 #endif
 StressChecks.Run();
+PackageAndNetworkChecks.Run();
 int checks = 0;
 void Check(bool ok, string description)
 {

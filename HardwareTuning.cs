@@ -121,7 +121,8 @@ internal sealed class HardwareTuning
             int initial=k.Read();
             if (k.Id!=id || k.Fan || k.Max!=initial || !k.Accepts(initial) || k.Min>=initial ||
                 !(k.Unit=="мкВ" && k.Step==6250 && k.Min>=800000 && k.Max<=1350000 ||
-                  k.Unit=="мВ" && k.Step==5 && k.Min>=-150 && k.Max<=0))
+                  k.Unit=="мВ" && k.Step is 1 or 2 or 5 or 10 && k.Min>=-150 && k.Max<=0 ||
+                  k.Unit=="PSM" && k.Step==1 && k.Min>=-30 && k.Max<=0 && k.Max-k.Min<=5))
                 throw new InvalidOperationException("Нет допустимого диапазона изменения напряжения.");
             var range=TuningSafety.Bounds(k,initial);
             knobs.Add(id,k);

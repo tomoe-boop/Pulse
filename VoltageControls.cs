@@ -16,12 +16,42 @@ internal static class VoltageControls
             return s;
         }
 
+        string Mode()
+        {
+            var modes=Regex.Matches(Query("GetCurrentOCMode"),
+                @"(?i)\A\s*(?:GetCurrentOCMode[. :\t=]*)?(Manual|PBO) Mode\.?\s*\z");
+            if(modes.Count!=1) throw new InvalidOperationException("Нужен режим Manual для P0 или PBO с активным Curve Optimizer All Cores.");
+            return modes[0].Groups[1].Value.ToUpperInvariant();
+        }
+        // Never translate PSM steps into volts. Per-core values cannot be restored
+        // with one all-core command, so reject ambiguous and disabled states.
+        if(Mode()=="PBO")
+        {
+            int ReadCurve()
+            {
+                if(Mode()!="PBO") throw new InvalidOperationException("Режим PBO изменился.");
+                string raw=Query("GetCurveOptimizerStatus");
+                var match=Regex.Match(raw,@"(?i)\A\s*(?:GetCurveOptimizerStatus[. :\t=]*)?All Core Mode,\s*PSM Offset Value\s*:\s*(-?\d{1,2})\s*\z");
+                if(!match.Success || !int.TryParse(match.Groups[1].Value,out int n) || n is < -30 or > 0)
+                    throw new InvalidOperationException("Не подтверждён общий сдвиг Curve Optimizer для всех ядер.");
+                return n;
+            }
+            int start=ReadCurve(),low=Math.Max(-30,start-5);
+            void WriteCurve(int value)
+            {
+                if(value<low || value>start || Mode()!="PBO" || (value!=start&&!safe()))
+                    throw new InvalidOperationException("Изменение Curve Optimizer недоступно.");
+                Query("SetCurveOptimizerForAllCores",value.ToString(CultureInfo.InvariantCulture));
+            }
+            return new("cpuVoltage","Curve Optimizer · все ядра","PSM",low,start,1,
+                "AMD Ryzen Master CLI · PBO",ReadCurve,WriteCurve,()=>WriteCurve(start));
+        }
+
         int Read()
         {
-            if (!Regex.IsMatch(Query("GetCurrentOCMode"), @"(?im)^\s*(?:GetCurrentOCMode[. :\t=]*)?Manual Mode\.?\s*$"))
-                throw new InvalidOperationException("Для регулировки P0 нужен уже активный режим Manual в Ryzen Master. Pulse не меняет режим ЦП.");
+            if (Mode()!="MANUAL") throw new InvalidOperationException("Режим P0 изменился.");
             var matches = Regex.Matches(Query("GetCurrentVoltage","0"),
-                @"(?im)^\s*(?:GetCurrentVoltage[. :\t=]*)?([01][.,]\d{1,6})\s*V\s*$");
+                @"(?i)\A\s*(?:GetCurrentVoltage[. :\t=]*)?([01][.,]\d{1,6})\s*V\s*\z");
             if (matches.Count != 1)
                 throw new InvalidOperationException("Нет однозначного значения напряжения P0 от Ryzen Master.");
             int uv = (int)(decimal.Parse(matches[0].Groups[1].Value.Replace(',','.'),CultureInfo.InvariantCulture)*1000000m);
@@ -53,8 +83,8 @@ internal static class VoltageControls
         if (!values.Contains(0m) || !values.Any(x=>x<0))
             throw new InvalidOperationException("XTU не разрешает отрицательное смещение.");
         var min = values.Min();
-        if (min is >= -1m and <= -0.025m && values.Contains(-0.005m)) return 1000;
-        if (min is >= -1000m and <= -25m && values.Contains(-5m) && values.All(decimal.IsInteger)) return 1;
+        if (min is >= -1m and <= -0.001m && values.Any(x=>x is >= -0.010m and <0 && decimal.IsInteger(x*1000m))) return 1000;
+        if (min is >= -1000m and <= -2m && values.All(decimal.IsInteger) && values.Any(x=>x is >= -10m and <0m)) return 1;
         throw new InvalidOperationException("Не удалось определить единицы смещения XTU.");
     }
 
@@ -71,7 +101,10 @@ internal static class VoltageControls
             return (int)mv;
         }
         int initial = Offset(info.current), min = initial;
-        while (min > initial-25 && min >= -145 && info.supported.Contains((min-5m)/scale)) min -= 5;
+        if(!info.supported.Contains(info.current)) throw new InvalidOperationException("Диапазон XTU изменился.");
+        int step=new[]{5,1,2,10}.FirstOrDefault(d=>info.supported.Contains((initial-d)/(decimal)scale));
+        if(step==0) throw new InvalidOperationException("Нет допустимого диапазона изменения напряжения.");
+        while (min-step>=Math.Max(initial-25,-150) && info.supported.Contains((min-step)/(decimal)scale)) min-=step;
         int Read()
         {
             var next = query();
@@ -81,11 +114,11 @@ internal static class VoltageControls
         }
         void Write(int mv)
         {
-            if (mv < min || mv > initial || (initial-mv)%5 != 0 || (mv != initial && !safe()))
+            if (mv < min || mv > initial || (initial-mv)%step != 0 || (mv != initial && !safe()))
                 throw new InvalidOperationException("Смещение вне диапазона или устарели данные температуры.");
             set((decimal)mv/scale);
         }
-        return new("cpuVoltage","Смещение ядра ЦП","мВ",min,initial,5,"Intel XTU · Core Voltage Offset",
+        return new("cpuVoltage","Смещение ядра ЦП","мВ",min,initial,step,"Intel XTU · Core Voltage Offset",
             Read,Write,()=>Write(initial));
     }
 }

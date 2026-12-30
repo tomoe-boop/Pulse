@@ -14,7 +14,7 @@ internal static class TuningSafety
         {
             case "cpuVoltage":
                 up = 0;
-                down = Math.Min(down,k.Unit=="мкВ" ? 25000 : 25);
+                down = Math.Min(down,k.Unit=="мкВ" ? 25000 : k.Unit=="PSM" ? 5 : 25);
                 break;
             case "gpuVoltage":
                 up = 0;

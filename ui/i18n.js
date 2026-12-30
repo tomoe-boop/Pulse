@@ -531,6 +531,24 @@ PawnIO доступен|PawnIO available
 ГГц|GHz
 МГц|MHz
 Гц|Hz
+Драйвер Ryzen Master не запущен. Проверьте установку AMD и перезагрузите ПК.|Ryzen Master driver is not running. Check the AMD installation and restart your PC.
+Проверьте доступ Ryzen Master CLI к P0 или Curve Optimizer.|Check Ryzen Master CLI access to P0 or Curve Optimizer.
+Нужен режим Manual для P0 или PBO с активным Curve Optimizer All Cores.|P0 requires Manual mode. PBO requires an active all-core Curve Optimizer.
+Режим PBO изменился.|PBO mode changed.
+Режим P0 изменился.|P0 mode changed.
+Не подтверждён общий сдвиг Curve Optimizer для всех ядер.|Cannot confirm a single Curve Optimizer offset for all cores.
+Изменение Curve Optimizer недоступно.|Curve Optimizer change unavailable.
+Ryzen Master не найден. Запустите установщик Pulse и выберите утилиту AMD.|Ryzen Master missing. Run Pulse Setup and select the AMD utility.
+Ryzen Master установлен без доступного CLI. Измените напряжение в утилите AMD. Показание Vcore доступно только для чтения.|Ryzen Master is installed without an accessible CLI. Adjust voltage in the AMD utility. Vcore is read-only.
+Проверить управление|Check controls
+Шаги кривой|Curve steps
+Уставка P0|P0 setpoint
+Смещение|Offset
+все ядра|all cores
+Гбит/с|Gbps
+Кбит/с|Kbps
+МБ/с|MB/s
+бит/с|bps
 Мбит/с|Mbps
 Б/с|B/s
 Вт|W

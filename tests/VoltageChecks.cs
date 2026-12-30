@@ -50,6 +50,38 @@ internal static class VoltageChecks
         uv=1187500;
         Assert(!amd.Reset().success && uv==1187500,"Leave external settings alone");
 
+        int curve=-3,curveWrites=0;
+        bool perCore=true;
+        string Curve(string[] args)
+        {
+            if(args is ["GetCurrentOCMode"]) return " PBO Mode.";
+            if(args is ["GetCurveOptimizerStatus"])
+                return perCore?"Per Core Mode, Values for each core :":$" All Core Mode, PSM Offset Value : {curve}";
+            if(args is ["SetCurveOptimizerForAllCores",var value])
+            {
+                curve=int.Parse(value,CultureInfo.InvariantCulture);
+                curveWrites++;
+                return "Success";
+            }
+            throw new Exception("Unexpected PBO command");
+        }
+        var pbo=Session(()=>VoltageControls.Amd(Curve,()=>safe));
+        Assert(!pbo.ConnectVoltage().success && curveWrites==0,"Reject per-core state");
+        perCore=false;
+        var pboReady=pbo.ConnectVoltage();
+        Assert(pboReady.success && pboReady.controls.Single() is {unit:"PSM",min:-8,max:-3},"PBO bounds");
+        Assert(!pbo.Apply("""{"cpuVoltage":-9}""").success && !pbo.Apply("""{"cpuVoltage":-2}""").success && curveWrites==0,"Curve guard");
+        Assert(pbo.Apply("""{"cpuVoltage":-4}""").success && curve==-4 && pbo.Verify().success,"Curve change");
+        Assert(pbo.Reset().success && curve==-3 && curveWrites==2,"Restore PBO");
+        foreach(int increment in new[]{1,2,10})
+        {
+            decimal current=0;
+            decimal[] offsets=[0,-increment,-2*increment];
+            var xtu=Session(()=>VoltageControls.Intel(()=>(current,offsets,"Core Voltage Offset"),v=>current=v,()=>safe));
+            Assert(xtu.ConnectVoltage().controls.Single().step==increment,"Discrete Intel range");
+            Assert(xtu.Apply("{\"cpuVoltage\":-"+increment+"}").success && current==-increment && xtu.Reset().success && current==0,"Discrete Intel set and reset");
+        }
+        Console.WriteLine("Simulated all-core PBO and Intel offset steps passed");
         foreach (var factor in new[]{1m,1000m})
         {
             decimal offset=0;

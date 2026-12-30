@@ -181,7 +181,7 @@ with sync_playwright() as pw:
     assert 'Intel XTU' in p.inner_text('#openVoltageTool')
     p.click('#probeVoltage')
     assert p.evaluate("messages.at(-1)")=='voltage-probe' and p.is_disabled('#probeVoltage')
-    for unit,start,step,label in [('мкВ',1200000,6250,'1,19375 В'),('мВ',0,5,'-5 мВ')]:
+    for unit,start,step,label in [('мкВ',1200000,6250,'1,19375 В'),('мВ',0,5,'-5 мВ'),('PSM',-3,1,'-4 PSM')]:
         option=dict(id='cpuVoltage',label='ЦП',unit=unit,min=start-step*4,max=start,step=step,
                     current=start,active=False,source='test')
         p.evaluate('s=>postSample(s)',dict(type='tuning-state',success=True,controls=[option],reasons={}))
@@ -196,6 +196,10 @@ with sync_playwright() as pw:
     assert not p.locator('#openVoltageTool').count() and 'Процессор не поддерживает' in p.inner_text('#tune-cpu')
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
+    p.evaluate("postSample({adapter:'Ethernet',up:.012,down:1620,uptime:7402,rows:[]})")
+    assert p.inner_text('#networkAdapter')=='Ethernet'
+    assert '1,62 Гбит/с' in p.inner_text('#network') and '12,0 Кбит/с' in p.inner_text('#network')
+    assert '202,500 МБ/с' in p.get_attribute('#network b','title')
     provide(success=False)
     assert p.is_visible('#toast') and 'Ошибка записи' in p.inner_text('#toast')
     p.evaluate("postSample({cpuClock:4200,cpuPeak:4600,cpuEffective:3100,rows:[],uptime:7401})")

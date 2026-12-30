@@ -231,7 +231,7 @@ Section "Pulse"
   ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" install "$INSTDIR\." "$UiMode" "$EXEPATH" "${BUNDLE}" "$DesktopOption" "$MenuOption"' $0
   !insertmacro CheckResult
   ${IfNot} ${Silent}
-    DetailPrint "Проверка PawnIO и загрузка драйвера с вашего согласия…"
+    DetailPrint "Проверка PawnIO и утилит AMD или Intel…"
     ExecWait '"$PLUGINSDIR\Pulse.SetupSupport.exe" pawnio' $0
   ${EndIf}
 SectionEnd

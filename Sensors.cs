@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Management;
-using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using LibreHardwareMonitor.Hardware;
@@ -14,15 +13,14 @@ sealed class Sensors : ISensorSource
     internal Action<HeatSample>? HeatChanged { get; init; }
     readonly Computer computer = new();
     readonly Dictionary<string, string> info = new();
-    readonly Dictionary<string, (long down, long up)> prevNet = new();
-    long lastTime;
+    readonly NetworkMeter network=new();
     readonly WindowsCpu processor = new();
     readonly Dictionary<string,long> retryAt = [];
     readonly List<Volume> volumes = [];
     long nextVolumes;
     long thermalSample;
     IHardware? controlledGpu, currentGpu;
-    public void Resume() { processor.Reset(); prevNet.Clear(); }
+    public void Resume() { processor.Reset(); network.Reset(); }
     string cpuName = "Центральный процессор", gpuName = "Видеокарта не найдена", ramName = "Физическая память";
     readonly List<string> errors = [];
     string? gpuId;
@@ -195,35 +193,6 @@ sealed class Sensors : ISensorSource
         }
     }
 
-    (double? down, double? up) Network()
-    {
-        var now = Stopwatch.GetTimestamp();
-        var seconds = (now - lastTime) / (double)Stopwatch.Frequency;
-        lastTime = now;
-        long down = 0, up = 0;
-        bool found = false;
-        var active = new HashSet<string>();
-        foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (n.OperationalStatus != OperationalStatus.Up || n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
-            try
-            {
-                var s = n.GetIPStatistics();
-                active.Add(n.Id);
-                if (prevNet.TryGetValue(n.Id, out var old))
-                {
-                    down += Math.Max(0, s.BytesReceived - old.down);
-                    up += Math.Max(0, s.BytesSent - old.up);
-                    found = true;
-                }
-                prevNet[n.Id] = (s.BytesReceived, s.BytesSent);
-            }
-            catch (NetworkInformationException) { prevNet.Remove(n.Id); }
-        }
-        foreach (var key in prevNet.Keys.Except(active).ToArray()) prevNet.Remove(key);
-        if (!found || seconds <= 0) return (null, null);
-        return (down * 8e-6 / seconds, up * 8e-6 / seconds);
-    }
     readonly AmdTuning amd = new();
     public HardwareTuning? Tuning { get; private set; }
     readonly Dictionary<string,double?> temperatures = [];
@@ -385,8 +354,8 @@ sealed class Sensors : ISensorSource
             }
             catch (Exception ex) { failures.Add("Диски"); Debug.WriteLine(ex); }
         }
-        double? down = null, up = null;
-        try { (down, up) = Network(); } catch (Exception ex) { Debug.WriteLine(ex); failures.Add("Сеть"); }
+        double? down = null, up = null; string adapter="";
+        try { (down,up,adapter)=network.Read(); } catch (Exception ex) { network.Reset(); Debug.WriteLine(ex); failures.Add("Сеть"); }
         if (used.HasValue)
         {
             rows.Add(new("windows/used", "ram", "Windows", "Занято памяти", "Data", used));
@@ -395,9 +364,9 @@ sealed class Sensors : ISensorSource
         foreach (var v in volumes) rows.Add(new("windows/disk/" + v.name, "disk", "Диск " + v.name, "Занято места", "Data", v.used));
         rows.Insert(0, new("windows/ram", "ram", "Windows", "Нагрузка ОЗУ", "Load", ramLoad));
         rows.Insert(0, new("windows/cpu", "cpu", windows.load != null ? "Windows" : cpuName, "Нагрузка ЦП", "Load", cpuLoad));
-        rows.Add(new("windows/down", "net", "Windows", "Приём", "Mbps", down));
-        rows.Add(new("windows/up", "net", "Windows", "Отправка", "Mbps", up));
-        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, gpuId, gpuUnique, gpuStamp, hotspot, gpuFanRpm, gpuMemoryTemp, total, used, volumes, down, up, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
+        rows.Add(new("windows/down", "net", adapter.Length==0?"Windows":adapter, "Приём", "Mbps", down));
+        rows.Add(new("windows/up", "net", adapter.Length==0?"Windows":adapter, "Отправка", "Mbps", up));
+        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, gpuId, gpuUnique, gpuStamp, hotspot, gpuFanRpm, gpuMemoryTemp, total, used, volumes, down, up, adapter, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
     }
     public void Dispose()
     {

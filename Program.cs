@@ -364,13 +364,7 @@ sealed partial class Dashboard : CaptionForm
             string url = intel
                 ? "https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html"
                 : "https://www.amd.com/en/products/software/ryzen-master.html";
-            string[] candidates = intel
-                ? [@"Intel\Intel(R) Extreme Tuning Utility\Client\XtuUiLauncher.exe",
-                   @"Intel\Intel(R) Extreme Tuning Utility\Client\XtuUi.exe"]
-                : [@"AMD\RyzenMaster\bin\AMD Ryzen Master.exe", @"AMD\RyzenMaster\bin\RyzenMaster.exe"];
-            string? path = new[]{Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86}
-                .Select(Environment.GetFolderPath).Where(Path.IsPathFullyQualified)
-                .SelectMany(root=>candidates.Select(file=>Path.Combine(root,file))).FirstOrDefault(File.Exists);
+            string? path=CpuPackage.InstalledApp(intel);
             if (path == null)
             {
                 if (MessageBox.Show(this,$"{tool} не найден в стандартной папке. Открыть сайт производителя?",
@@ -379,6 +373,7 @@ sealed partial class Dashboard : CaptionForm
                         { UseShellExecute=true })?.Dispose();
                 return;
             }
+            VendorVoltage.Verify(path,intel);
             if (MessageBox.Show(this,$"Открыть {tool}?\n\nНапряжение меняется в {tool}, если это поддерживается. Pulse не сможет отменить эти изменения. Неверные значения могут повредить процессор. Сохраните работу.",
                 "Pulse",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Process.Start(new ProcessStartInfo(path){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path)!})?.Dispose();

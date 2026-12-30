@@ -27,7 +27,7 @@ internal static class SetupSupport
     static int Main(string[] args)
     {
         bool silent = args.Length >= 3 && args[2] == "silent";
-        if (args.Length == 1 && args[0] == "pawnio") { PawnIo.Offer(); return 0; }
+        if (args.Length == 1 && args[0] == "pawnio") { PawnIo.Offer(); CpuSetup.Offer(); return 0; }
         try
         {
             using var mutex = new Mutex(true, @"Local\PulseMonitor.Setup.13C47B56", out bool owner);

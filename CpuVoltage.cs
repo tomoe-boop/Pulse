@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace Pulse;
@@ -23,7 +26,7 @@ internal static class CpuVoltage
     {
         string name = cpu.ToUpperInvariant();
         if (name.Contains("INTEL"))
-            return name.Split([' ', '-', '@'],StringSplitOptions.RemoveEmptyEntries).Any(Xtu.Contains)
+            return name.Split(new[]{' ', '-', '@'},StringSplitOptions.RemoveEmptyEntries).Any(Xtu.Contains)
                 ? "Intel XTU" : "";
         if (!name.Contains("RYZEN")) return "";
         // Desktop Ryzen. Do not offer the desktop tool on mobile parts, locked
@@ -38,7 +41,7 @@ internal static class CpuVoltage
         var tool = Tool(cpu);
         if (tool.Length != 0)
             return tool=="Intel XTU" ? "Проверьте доступ службы XTU к смещению напряжения ядра." :
-                "Для прямой записи нужны Ryzen Master CLI и ручной режим P0.";
+                "Проверьте доступ Ryzen Master CLI к P0 или Curve Optimizer.";
         if (Regex.IsMatch(cpu,@"(?i)Ryzen.*\b[57]\d{3}X3D\b"))
             return "Процессор не поддерживает ручную настройку Vcore через Ryzen Master.";
         if (Regex.IsMatch(cpu,@"(?i)Intel.*\bi[3579][ -](?:1[0-4]\d{3}|[89]\d{3})[FT]?\b"))

@@ -230,11 +230,18 @@ function disks(){
  $('allDisks').title=list.length>2?'Ещё дисков — '+(list.length-2):'Сведения о дисках';
 }
 function network(){
+ const nic=$('networkAdapter');
+ nic.textContent=nic.title=data.adapter||'';
+ function speed(mbps){
+  if(!valid(mbps))return '—';
+  let [n,u]=mbps>=1000?[mbps/1000,'Гбит/с']:mbps>=1||!mbps?[mbps,'Мбит/с']:mbps>=.001?[mbps*1000,'Кбит/с']:[mbps*1e6,'бит/с'];
+  return fmt(n,n>=100?0:n>=10?1:2)+' <small>'+u+'</small>';
+ }
  $('network').innerHTML=['down','up'].map((k,i)=>{
   let recent=points.slice(-36),max=Math.max(.01,...recent.map(p=>p[k]||0)),d='';
-  recent.forEach((p,j)=>{if(valid(p[k]))d+=((j&&valid(recent[j-1][k]))?'L':'M')+(36-recent.length+j)*4+','+(30-p[k]*27/max).toFixed(2)});
+  recent.forEach((p,j)=>{if(valid(p[k]))d+=((j&&!p.gap&&valid(recent[j-1][k]))?'L':'M')+(36-recent.length+j)*4+','+(30-p[k]*27/max).toFixed(2)});
   let color=i?'var(--gpu)':'var(--ram)';
-  return `<div class="speed"><label>${icon(k)}${i?'Отправка':'Приём'}</label><b>${fmt(data[k],1)} <small>Мбит/с</small></b><svg class="spark" viewBox="0 0 140 32" preserveAspectRatio="none"><path d="${d}" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" fill="none"/></svg></div>`;
+  return `<div class="speed"><label>${icon(k)}${i?'Отправка':'Приём'}</label><b title="${valid(data[k])?val(data[k]/8,'МБ/с',3):'—'}">${speed(data[k])}</b><svg class="spark" viewBox="0 0 140 32" preserveAspectRatio="none"><path d="${d}" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" fill="none"/></svg></div>`;
  }).join('');
 }
 function draw(){
@@ -481,7 +488,7 @@ document.addEventListener('click',e=>{
 new ResizeObserver(draw).observe($('plot'));
 update();
 if(demo){
- $('about').textContent='Pulse 1.14.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
+ $('about').textContent='Pulse 1.15.0 · Демонстрационные данные. Датчики вашего ПК не считываются.';
  const now=Date.now();
  for(let i=900;i>=0;i--)accept(window.sample(),now-i*1000,i===0);
  schedule();

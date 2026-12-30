@@ -15,13 +15,14 @@ const tuning=(()=>{
   if(f.disabled)return `<div class="tuneField unavailable">
     <div class="row"><label>${icon(symbol)}${esc(f.label)}</label><output id="${f.id}Value">—</output></div>
     <div class="why">${esc(f.reason)}</div><span class="observed" id="${f.id}Reading"></span>
-    ${f.id==='cpuVoltage'&&voltageTool?`<button id="probeVoltage" class="outlined">Проверить доступ к напряжению</button>
+    ${f.id==='cpuVoltage'&&voltageTool?`<button id="probeVoltage" class="outlined">Проверить управление</button>
       <div class="voltageActions"><button class="outlined" id="openVoltageTool">${esc(voltageTool)} ${icon('external')}</button>
       <button class="outlined" id="compareV" disabled>Сравнить</button></div><small id="voltageDelta"></small>`:''}</div>`;
   const factor=scale(f);
   return `<div class="tuneField">
    <div class="row"><label title="${esc(f.source)}" for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
    <output for="${f.id}" id="${f.id}Value"></output></div>
+   ${f.id==='cpuVoltage'&&!demo?`<small class="voltageSource">${esc(f.source)} · ${f.unit==='PSM'?'Шаги кривой':f.unit==='мВ'?'Смещение':'Уставка P0'}</small>`:''}
    <div class="tuneTrack"><input type="range" id="${f.id}" min="${f.min/factor}" max="${f.max/factor}" step="${f.step/factor}">
    <span class="savedTick" hidden></span></div>
    <div class="scale row"><span>${display(f,f.min)}</span><span id="${f.id}Reading"></span><span>${display(f,f.max)}</span></div>
