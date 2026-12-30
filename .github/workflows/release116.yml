@@ -1,0 +1,24 @@
+name: Attach verified Pulse 1.16.0 installer
+on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/release116.yml]
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Verify the tested Windows binary and upload to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52705650570 --jq .conclusion)" = success
+          test "$(gh release view v1.16.0 --json isDraft --jq .isDraft)" = true
+          gh run download 52705650570 -n Pulse-Setup-Windows-x64
+          echo 'add0e9333366231379cb6459184fe115cb731f4cca5db1427e23c4535e12c89b  Pulse-Setup.exe' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release upload v1.16.0 Pulse-Setup.exe SHA256SUMS.txt
