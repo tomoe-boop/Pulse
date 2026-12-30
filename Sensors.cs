@@ -283,7 +283,7 @@ sealed class Sensors : ISensorSource
         var ramSensor = Temperatures.Ram(rows);
         var cpuTemp = cpuSensor?.value;
         var ramTemp = ramSensor?.value;
-        var hottest=Temperatures.HottestCpu(c);
+        var hottest=temperatures["cpuFan"];
         if(hottest==null && cpuSensor?.id.StartsWith("wmi/",StringComparison.Ordinal)==true)
             loadStamp=Math.Min(loadStamp,fallback.SampleStamp);
         HeatChanged?.Invoke(new HeatSample(hottest ?? cpuTemp, ramTemp, loadStamp));
@@ -300,7 +300,7 @@ sealed class Sensors : ISensorSource
         info["Датчик ЦП"] = Source(cpuSensor);
         info["Датчик ОЗУ"] = Source(ramSensor);
         Tuning ??= Discover(hardware,gpu);
-        info["Пик температуры ядер и кристалла"] = temperatures["cpuFan"] is double hottest ? $"{hottest:F1} °C" : "Нет показаний";
+        info["Пик температуры ядер и кристалла"] = hottest.HasValue ? $"{hottest:F1} °C" : "Нет показаний";
         var clocks = CpuMetrics.Clocks(c);
         var windows = processor.Read(clocks.Average == null);
         var cpuLoad = windows.load;
