@@ -45,10 +45,12 @@ sealed partial class Dashboard
         if(options is not { Valid:true } || !stressPage || background || monitorPaused || pending || cleaning)
         { Reject("invalid");return; }
         var initial=heat;
-        bool hadRam=initial.Ram>0;
+        // Only accept a fixed, confirmed MiB count from the UI.
+        if(options.Ram && options.Percent) { Reject("invalid");return; }
+        var guard=new HeatGuard(options.Ram);
         long bytes=options.Bytes((long)(MemoryCleaner.AvailableMiB()??0));
         if(options.Ram && bytes==0) { Reject("memory");return; }
-        if(initial.Unsafe(options.Ram,hadRam) is string problem && problem!="cpuStale")
+        if(guard.Check(initial) is string problem && problem!="cpuStale")
         { Reject(problem);return; }
         long requestedAt=Environment.TickCount64;
         monitor.Refresh();
@@ -61,7 +63,7 @@ sealed partial class Dashboard
             var sample=heat;
             cpuPeak=Math.Max(cpuPeak,sample.Cpu??0);
             ramPeak=Math.Max(ramPeak,sample.Ram??0);
-            return sample.Unsafe(options.Ram,hadRam);
+            return guard.Check(sample);
         }
 
         void Dispatch(object state)
@@ -84,8 +86,7 @@ sealed partial class Dashboard
                     if(job.Token.WaitHandle.WaitOne(25)) break;
                 var fresh=heat;
                 if(fresh.Stamp<=requestedAt) job.Stop("cpuStale");
-                else if(fresh.Unsafe(options.Ram,hadRam) is string fault) job.Stop(fault);
-                hadRam |= fresh.Ram>0;
+                else if(guard.Check(fresh) is string fault) job.Stop(fault);
                 job.Execute();
             }
             finally

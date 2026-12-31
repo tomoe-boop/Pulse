@@ -52,6 +52,28 @@ with sync_playwright() as pw:
     assert p.evaluate("messages.at(-1)==='load-log'")
     p.click('[data-target=ram]')
     assert p.input_value('#loadAmount')=='80'
+    p.evaluate("""window.memory=used=>postSample({cpuName:'Ryzen',ramName:'DDR4',
+      cpuTemp:45,ramTemp:34,total:16,used,rows:[],uptime:120});memory(12)""")
+    p.click('#nativeStart')
+    assert '3276' in p.inner_text('#loadSummary')
+    p.evaluate('memory(6)')
+    p.click('#loadGo')
+    assert json.loads(p.evaluate("messages.at(-1).slice(11)"))==dict(
+        mode='ram',threads=7,seconds=1800,amount=3276,percent=False,cycles=1)
+    p.evaluate("""postSample({type:'load-state',status:'stopped',mode:'ram',final:true,
+        errors:3,last:'worker=2',elapsed:20})""")
+    for tab in ['ram','cpu','gpu','ram']:
+        p.click(f'[data-target={tab}]')
+        assert p.is_visible('#nativeLog')==(tab=='ram')
+    assert p.inner_text('#loadErrors')=='3' and p.inner_text('#loadErrorDetail')=='worker=2'
+    p.click('#nativeLog')
+    assert p.evaluate("messages.at(-1)==='load-log'")
+    count=p.evaluate("messages.filter(m=>m.startsWith('load-start:')).length")
+    p.click('#nativeStart')
+    p.evaluate('memory(12)')
+    p.click('#loadGo')
+    assert p.evaluate("messages.filter(m=>m.startsWith('load-start:')).length")==count
+    assert p.is_visible('#nativeLog')
     p.select_option('#loadUnit','mb')
     p.fill('#loadAmount','99999')
     assert p.is_disabled('#nativeStart')

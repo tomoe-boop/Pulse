@@ -2,7 +2,7 @@
 const nativeStress=(()=>{
  const tabs=all('#targets button'), modes=all('#cpuModes button');
  const threads=$('loadThreads'),amount=$('loadAmount'),cycles=$('loadCycles'),units=$('loadUnit');
- let target='gpu',cpuMode='fft',busy=false,limits=null,last=null,requested=null;
+ let target='gpu',cpuMode='fft',busy=false,limits=null,result=null,requested=null;
  const active=()=>target!=='gpu', ram=()=>target==='ram';
  const statuses={running:'Тест идёт',done:'Завершено',stopped:'Остановлено',hidden:'Окно скрыто.',
   cpuStale:'Нет нового замера ЦП. Проверьте обновление датчиков.',
@@ -17,7 +17,7 @@ const nativeStress=(()=>{
  const free=()=>valid(data.total)&&valid(data.used)?Math.max(0,Math.floor((data.total-data.used)*1024)):(limits?.free??0);
  const size=()=>percent()?Math.floor(free()*Number(amount.value)/100):Number(amount.value);
  const options=()=>({mode:ram()?'ram':cpuMode,threads:+threads.value,seconds:ram()?1800:+$('loadDuration').value,
-  amount:ram()?Number(amount.value):1,percent:percent(),cycles:ram()?Number(cycles.value):1});
+  amount:ram()?size():1,percent:!ram()&&percent(),cycles:ram()?Number(cycles.value):1});
  function warning(){
   if(!host||demo)return 'Предпросмотр. Для запуска откройте Pulse.exe в Windows.';
   if(paused)return 'Возобновите мониторинг, чтобы запустить тест.';
@@ -31,6 +31,7 @@ const nativeStress=(()=>{
   return '';
  }
  function draw(){
+  const last=result?.target===target?result.state:null;
   if(!active())return;
   $('loadState').textContent=last?statuses[last.status]||'—':busy?'Запуск…':'Готово';
   $('loadElapsed').textContent=time(Math.floor(last?.elapsed||0)).slice(3);
@@ -66,7 +67,8 @@ const nativeStress=(()=>{
  }
  function select(id){
   if(busy||$('stress').classList.contains('running'))return;
-  target=id;last=null;
+  if(target===id)return;
+  target=id;
   for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.target===id));
   $('gpuPanel').hidden=active();$('nativePanel').hidden=!active();
   if(!active()){stress.refresh();return}
@@ -91,7 +93,7 @@ const nativeStress=(()=>{
    if(first)threads.value=s.threads;
   }else{
    if(!s.final)send('load-alive');
-   last=s;
+   result={target,state:s};
    if(s.final)lock(false);
   }
   draw();refresh();
@@ -100,7 +102,7 @@ const nativeStress=(()=>{
  for(const b of modes)b.onclick=()=>{
   cpuMode=b.dataset.cpu;
   for(const m of modes)m.setAttribute('aria-pressed',String(b===m));
-  last=null;draw();
+  draw();
  };
  units.onchange=()=>{
   amount.max=percent()?'90':'2147483647';
@@ -111,14 +113,19 @@ const nativeStress=(()=>{
  $('nativeStart').onclick=()=>{
   if(warning()||busy)return;
   requested=options();
-  $('loadSummary').textContent=(ram()?val(size(),'МБ')+' × '+requested.cycles:patterns[cpuMode]+' · '+requested.seconds+' сек')+' · '+threads.value+' потоков';
+  $('loadSummary').textContent=(ram()?val(requested.amount,'МБ')+' × '+requested.cycles:patterns[cpuMode]+' · '+requested.seconds+' сек')+' · '+threads.value+' потоков';
   $('loadCaution').textContent=$('loadLimit').textContent+(ram()&&!(data.ramTemp>0)?' · '+$('loadWarning').textContent:'');
   $('loadConfirm').showModal();
  };
  $('loadGo').onclick=()=>{
   $('loadConfirm').close();
   if(!requested||busy||page!=='stress'||!active()||warning()||document.hidden)return;
-  last=null;lock(true);draw();refresh();
+  if(ram()&&requested.amount>Math.min(free()-512,free()*.9)){
+   requested=null;
+   $('loadWarning').textContent=statuses.memory;
+   return;
+  }
+  result=null;lock(true);draw();refresh();
   send('load-start:'+JSON.stringify(requested));requested=null;
   $('nativeStop').focus();
  };

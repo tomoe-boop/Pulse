@@ -33,6 +33,17 @@ internal sealed record HeatSample(double? Cpu, double? Ram, long Stamp)
     }
 }
 
+// One guard per run, including sensors that first appear after startup.
+internal sealed class HeatGuard(bool memory)
+{
+    bool hadRam;
+    internal string? Check(HeatSample sample)
+    {
+        hadRam |= sample.Ram>0;
+        return sample.Unsafe(memory,hadRam);
+    }
+}
+
 internal sealed class NativeStress(LoadOptions options,long bytes,Func<string?> guard,Action<object> report)
 {
     readonly CancellationTokenSource cancel=new();
