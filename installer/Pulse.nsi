@@ -35,6 +35,9 @@ VIAddVersionKey "LegalCopyright" "Pulse"
 !define MUI_WELCOMEPAGE_TEXT "Следите за температурой и нагрузкой компьютера в реальном времени.$\r$\n$\r$\nВы сможете выбрать папку установки и расположение ярлыков. Pulse будет доступен вашей учётной записи Windows.$\r$\n$\r$\nПеред обновлением закройте запущенные копии Pulse."
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnUpdate
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_LICENSEPAGE_CHECKBOX
+!define MUI_LICENSEPAGE_CHECKBOX_TEXT "Я принимаю условия соглашения"
+!insertmacro MUI_PAGE_LICENSE "License.ru.txt"
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Для обновления или восстановления оставьте прежнюю папку. Для переноса выберите другую папку с правами записи. Ваши настройки и отчёты сохранятся."
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipOnUpdate
 !insertmacro MUI_PAGE_DIRECTORY
