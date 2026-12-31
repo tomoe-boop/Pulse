@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: d4ce33e51d36ec0826b7d7f788c9fc35a1c72d11
+          ref: 1f5bac9c2300a1051be4577754de63e4a9005c1f
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -106,7 +106,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh release view v1.17.1 --json isDraft --jq .isDraft)" = true
-          test "$(git rev-parse HEAD)" = d4ce33e51d36ec0826b7d7f788c9fc35a1c72d11
+          test "$(git rev-parse HEAD)" = 1f5bac9c2300a1051be4577754de63e4a9005c1f
           cd artifacts
           sha256sum Pulse-Setup.exe | tee SHA256SUMS.txt
           sha256sum SHA256SUMS.txt
