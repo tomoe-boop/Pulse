@@ -14,7 +14,7 @@
     <Compile Include="../CpuVoltage.cs;../CpuPackage.cs" />
     <Compile Include="../VoltageControls.cs;../EmbeddedVoltage.cs" />
     <Compile Include="../XtuOffset.cs" />
-    <Compile Include="../HardwareTuning.cs" />
+    <Compile Include="../HardwareTuning.cs;../NvidiaTuning.cs;../NvidiaThermal.cs" />
     <Compile Include="../MonitoringService.cs" />
     <Compile Include="../TuningSafety.cs" />
     <Compile Include="../CpuMetrics.cs" />
@@ -28,7 +28,6 @@
     <Compile Include="../WindowCaption.cs" />
     <Compile Include="../CpuTuning.cs" />
     <Compile Include="../WindowsCpu.cs" />
-    <Compile Include="../NvidiaTuning.cs" />
     <Compile Include="../FanTuning.cs" />
     <Compile Include="../AmdTuning.cs" />
     <Compile Include="../BasicView.cs" Link="BasicView.cs" />

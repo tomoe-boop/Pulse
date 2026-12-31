@@ -194,6 +194,15 @@ with sync_playwright() as pw:
 
     p.evaluate("""postSample({type:'tuning-state',success:true,controls:[],voltageTool:'',reasons:{cpuVoltage:'Процессор не поддерживает'}})""")
     assert not p.locator('#openVoltageTool').count() and 'Процессор не поддерживает' in p.inner_text('#tune-cpu')
+    p.evaluate("""postSample({nvidia:true,gpuName:'NVIDIA GeForce',gpuCoreVoltage:.891,
+        gpuTemp:47,nvThermal:{target:80,gpuMaxMargin:-3,driver:'580'},rows:[],uptime:7402})""")
+    assert not p.locator('#gpuVoltage,#gpuTempLimit').count()
+    assert p.inner_text('#gpuVoltageValue')=='0,891 В'
+    assert p.inner_text('#gpuTempLimitValue')=='80 °C'
+    assert 'T.Limit -3 °C' in p.inner_text('#gpuTempLimitReading')
+    p.evaluate("postSample({nvidia:true,gpuTemp:50,rows:[],uptime:7402})")
+    assert p.inner_text('#gpuTempLimitValue')=='—' and p.inner_text('#gpuVoltageValue')=='—'
+    assert not p.inner_text('#gpuTempLimitReading')
     print('Tuning: capability discovery, draft, selective apply, failure and reset OK')
     p.click('[data-page=home]')
     p.evaluate("postSample({adapter:'Ethernet',up:.012,down:1620,uptime:7402,rows:[]})")

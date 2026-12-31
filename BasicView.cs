@@ -220,6 +220,7 @@ sealed partial class BasicView : Panel
     {
         using var document = JsonDocument.Parse(json);
         var data = document.RootElement;
+        showGpuReadings?.Invoke(data);
         if (data.TryGetProperty("error", out var error))
         {
             status.Text = error.GetString();

@@ -95,7 +95,11 @@ AMD Overdrive 8 недоступен.|AMD Overdrive 8 unavailable.
 Служба XTU отклонила подключение.|The XTU service refused the connection.
 Служба Intel XTU отклонила запрос или недоступна.|The Intel XTU service rejected the request or is unavailable.
 Для выбранной видеокарты нет совместимого интерфейса NVIDIA NVML.|No compatible NVIDIA NVML interface for this GPU.
-NVIDIA NVML не поддерживает прямую установку напряжения.|NVIDIA NVML does not support direct voltage control.
+Только показания датчика. Прямая установка напряжения через публичные NVML и NVAPI недоступна.|Sensor readings only. Public NVML and NVAPI do not provide direct voltage control.
+Только чтение. В драйвере нет nvmlDeviceSetTemperatureThreshold.|Read-only. Driver lacks nvmlDeviceSetTemperatureThreshold.
+Доступность записи проверяется при применении.|Write access is checked when applying.
+драйвер отказал в доступе|driver denied access
+некорректное значение|invalid value
 Сеанс NVML уже запущен.|NVML session already active.
 Кулерами уже управляет другая программа.|Another app is controlling the fans.
 Смещение частоты ядра|Core clock offset

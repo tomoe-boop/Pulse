@@ -23,6 +23,7 @@ const tuning=(()=>{
    <div class="row"><label title="${esc(f.source)}" for="${f.id}">${icon(symbol)}${esc(f.label)}</label>
    <output for="${f.id}" id="${f.id}Value"></output></div>
    ${f.id==='cpuVoltage'&&!demo?`<small class="voltageSource">${esc(f.source)} · ${f.unit==='PSM'?'Шаги кривой':f.unit==='мкВ'?'Уставка P0':'Смещение'} · Исходное значение ${display(f,f.max)}</small>`:''}
+   ${f.source==='NVIDIA NVML · Acoustic'?'<small class="voltageSource">Доступность записи проверяется при применении.</small>':''}
    <div class="tuneTrack"><input type="range" id="${f.id}" min="${f.min/factor}" max="${f.max/factor}" step="${f.step/factor}">
    <span class="savedTick" hidden></span></div>
    <div class="scale row"><span>${display(f,f.min)}</span><span id="${f.id}Reading"></span><span>${display(f,f.max)}</span></div>
@@ -203,7 +204,7 @@ const tuning=(()=>{
   const actual={
    gpuPowerLimit:data.gpuPower, gpuCore:data.gpuClock, gpuTempLimit:data.gpuTemp, cpuCore:data.cpuClock,
    gpuFan:read('gpu','Control','GPU Fan','GPU Fan #1','GPU Fan 1'), gpuMemory:read('gpu','Clock','GPU Memory','GPU Memory Clock'),
-   gpuVoltage:read('gpu','Voltage','GPU Core','GPU Voltage'),
+   gpuVoltage:data.gpuCoreVoltage,
    cpuFan:read('board','Control','CPU Fan','CPU FAN','CPU_FAN'),
    cpuVoltage:vcore()?.value,
    ramClock:read('ram','Clock','Memory Clock','DRAM Clock'),ramVoltage:read('board','Voltage','DRAM Voltage','VDIMM'),
@@ -223,12 +224,29 @@ const tuning=(()=>{
   for(const f of schema){
    const el=$(f.id+'Reading'),n=actual[f.id];
    const reading=val(n,f.unit,f.unit==='В'?3:0);
-   const atLimit=f.id==='gpuTempLimit'&&applied[f.id]!=null&&valid(n)&&n>=applied[f.id];
+   const atLimit=f.id==='gpuTempLimit'&&!data.nvidia&&applied[f.id]!=null&&valid(n)&&n>=applied[f.id];
    el.classList.toggle('limitReached',atLimit);
    el.textContent=valid(n)?(paused?'Пауза ':atLimit?'⚠ ':'Сейчас ')+reading:'';
    if(f.id==='cpuVoltage'&&$('openVoltageTool')&&valid(n))el.textContent=(paused?'Пауза · ':'Датчик · ')+vcore().name;
    if(f.id==='cpuVoltage'&&!$('openVoltageTool')&&valid(n)&&!demo)el.textContent=vcore().name+' · '+reading;
    el.title=valid(n)?'По датчику — '+reading:'';
+   if(!demo&&data.nvidia){
+    if(f.id==='gpuVoltage'&&!$(f.id)){
+     $(f.id+'Value').textContent=valid(n)?reading:'—';
+     el.textContent=valid(n)?(paused?'Пауза · ':'')+'LibreHardwareMonitor':'';
+    }
+    if(f.id==='gpuTempLimit'){
+     const t=data.nvThermal;
+     if(!$(f.id)){
+      $(f.id+'Value').textContent=valid(t?.target)?val(t.target,'°C'):'—';
+      el.textContent=valid(t?.target)?'NVML · Acoustic':'';
+      el.title='';
+     }
+     if(valid(t?.gpuMaxMargin))el.textContent+=(el.textContent?' · ':'')+'GPU Max T.Limit '+val(t.gpuMaxMargin,'°C');
+     if(valid(t?.gpuMax))el.textContent+=(el.textContent?' · ':'')+'GPU Max '+val(t.gpuMax,'°C');
+     if(t?.driver)el.title+=' NVIDIA '+t.driver;
+    }
+   }else if(!demo&&!$(f.id)&&['gpuVoltage','gpuTempLimit'].includes(f.id))$(f.id+'Value').textContent='—';
   }
  }
  return {receive,updateReadings};

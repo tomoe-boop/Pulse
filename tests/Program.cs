@@ -20,6 +20,7 @@ void Check(bool ok, string description)
     if (!ok) throw new Exception(description);
     checks++;
 }
+NvidiaChecks.Run(Check);
 
 static Reading T(string group, string name, double? value, string id = "") =>
     new(id, group, "Test device", name, "Temperature", value);

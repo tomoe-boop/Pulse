@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Pulse;
 
 internal sealed record HardwareKnob(string Id, string Label, string Unit, int Min, int Max, int Step,
-    string Source, Func<int> Read, Action<int> Write, Action Restore, bool Fan = false, string Context = "", Func<bool>? Available = null)
+    string Source, Func<int> Read, Action<int> Write, Action Restore, bool Fan = false, string Context = "", Func<bool>? Available = null, Func<string?>? Blocked = null)
 {
     internal bool Accepts(int n) => n >= Min && n <= Max && Step > 0 && ((long)n - Min) % Step == 0;
 }
@@ -79,7 +79,7 @@ internal sealed class HardwareTuning
         "board" => active.Contains("cpuFan") || active.Contains("ramFan"),
         _ => false
     };
-    bool Allowed(string id,int value) => knobs.TryGetValue(id,out var k) && k.Accepts(value) &&
+    bool Allowed(string id,int value) => knobs.TryGetValue(id,out var k) && k.Blocked?.Invoke()==null && k.Accepts(value) &&
         value >= limits[id].min && value <= limits[id].max;
 
     internal HardwareTuning(IEnumerable<HardwareKnob> available, Dictionary<string,string> reasons, Func<string,bool> thermalSafe, ProfileStore? store = null, string machine = "")
@@ -159,10 +159,26 @@ internal sealed class HardwareTuning
         catch (JsonException) { return null; }
     }
 
-    internal TuningState State(string message = "", bool success = true) => new(
-        knobs.Values.Select(k => new TuningOption(k.Id,k.Label,k.Unit,limits[k.Id].min,limits[k.Id].max,k.Step,k.Source,
-            current[k.Id],active.Contains(k.Id),k.Fan,uncertain.Contains(k.Id))).ToArray(), new(reasons), message, success,
-            saved: store?.Values, profile: store?.Status ?? "", machine: machine);
+    internal TuningState State(string message = "", bool success = true)
+    {
+        var unavailable=new Dictionary<string,string>(reasons);
+        var options=new List<TuningOption>();
+        foreach (var k in knobs.Values)
+        {
+            var blocked=k.Blocked?.Invoke();
+            if (blocked!=null && !active.Contains(k.Id))
+            {
+                unavailable[k.Id]=blocked;
+                continue;
+            }
+            options.Add(new(k.Id,k.Label,k.Unit,limits[k.Id].min,limits[k.Id].max,k.Step,k.Source,
+                current[k.Id],active.Contains(k.Id),k.Fan,blocked!=null || uncertain.Contains(k.Id)));
+        }
+        var saved=store?.Values;
+        if (saved!=null && saved.Keys.Any(id=>unavailable.ContainsKey(id))) saved=null;
+        return new(options.ToArray(),unavailable,message,success,
+            saved:saved,profile:store?.Status ?? "",machine:machine);
+    }
 
     internal TuningState Verify()
     {

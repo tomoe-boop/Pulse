@@ -328,6 +328,9 @@ sealed class Sensors : ISensorSource
         // a second identical card with the first card's temperature readings.
         bool gpuUnique = gpu != null && hardware.Count(h => Group(h) == "gpu" &&
             string.Equals(h.Name,gpuName,StringComparison.OrdinalIgnoreCase)) == 1;
+        bool nvidia = gpu?.HardwareType == HardwareType.GpuNvidia;
+        double? gpuCoreVoltage = NvidiaTuning.CoreVoltage(g);
+        var nvThermal = nvidia && ReferenceEquals(gpu,controlledGpu) ? NvidiaTuning.Sample(gpuCoreVoltage) : null;
         var gpuFanRpm = g.FirstOrDefault(r=>r.kind=="Fan" && r.value>=0)?.value;
         var gpuMemoryTemp = Find(g,"Temperature","GPU Memory Junction","GPU Memory","GPU Memory Junction Temperature");
         var gpuClock = Find(g, "Clock", "GPU Core", "GPU Clock");
@@ -371,7 +374,7 @@ sealed class Sensors : ISensorSource
         rows.Insert(0, new("windows/cpu", "cpu", windows.load != null ? "Windows" : cpuName, "Нагрузка ЦП", "Load", cpuLoad));
         rows.Add(new("windows/down", "net", adapter.Length==0?"Windows":adapter, "Приём", "Mbps", down));
         rows.Add(new("windows/up", "net", adapter.Length==0?"Windows":adapter, "Отправка", "Mbps", up));
-        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, gpuId, gpuUnique, gpuStamp, hotspot, gpuFanRpm, gpuMemoryTemp, total, used, volumes, down, up, adapter, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
+        return new { driver, help, cpuName, gpuName, ramName, cpuTemp, gpuTemp, ramTemp, cpuLoad, gpuLoad, ramLoad, cpuClock, estimatedClock, cpuPeak = clocks.Peak, cpuEffective = clocks.Effective, gpuClock, cpuPower, gpuPower, nvidia, nvThermal, gpuCoreVoltage, gpuId, gpuUnique, gpuStamp, hotspot, gpuFanRpm, gpuMemoryTemp, total, used, volumes, down, up, adapter, rows, info, failures, uptime = Environment.TickCount64 / 1000 };
     }
     public void Dispose()
     {

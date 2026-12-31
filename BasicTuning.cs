@@ -5,6 +5,7 @@ namespace Pulse;
 sealed partial class BasicView
 {
     internal Action<string>? RequestTuning;
+    Action<JsonElement>? showGpuReadings;
     internal Action<TuningState> SetTuning { get; private set; } = null!;
 
     TableLayoutPanel BuildTuning(out Action<Palette> applyTheme)
@@ -35,6 +36,22 @@ sealed partial class BasicView
         var options = new Dictionary<string,TuningOption>();
         var labels = new Dictionary<string,Label>();
         var values = new Dictionary<string,Label>();
+        showGpuReadings = data =>
+        {
+            if (!data.TryGetProperty("nvidia",out var flag) || flag.ValueKind!=JsonValueKind.True)
+            {
+                foreach (string key in new[]{"gpuVoltage","gpuTempLimit"})
+                    if (!options.ContainsKey(key)) values[key].Text="—";
+                return;
+            }
+            if (!options.ContainsKey("gpuVoltage"))
+                values["gpuVoltage"].Text=data.TryGetProperty("gpuCoreVoltage",out var v) &&
+                    v.ValueKind==JsonValueKind.Number ? $"{v.GetDouble():0.000} В" : "—";
+            if (!options.ContainsKey("gpuTempLimit"))
+                values["gpuTempLimit"].Text=data.TryGetProperty("nvThermal",out var t) &&
+                    t.ValueKind==JsonValueKind.Object && t.TryGetProperty("target",out var target) &&
+                    target.ValueKind==JsonValueKind.Number ? $"{target.GetInt32()} °C" : "—";
+        };
         bool loading = false;
         Button? applyButton = null;
         Button? resetButton = null;
@@ -135,6 +152,7 @@ sealed partial class BasicView
             {
                 var bar = sliders[f.Id];
                 bar.Enabled = options.TryGetValue(f.Id,out var o) && !o.unknown;
+                bar.Visible = bar.Enabled;
                 if (o?.unknown == true)
                 {
                     labels[f.Id].Text = f.Label + " · Проверьте вручную и повторите сброс.";
