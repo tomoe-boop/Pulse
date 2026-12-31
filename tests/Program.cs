@@ -308,7 +308,7 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
         void Press(string title) => controls.OfType<Button>().Single(b => b.Text == title).PerformClick();
         Press("Разгон");
         var sliders = controls.OfType<TrackBar>().ToArray();
-        Check(sliders.Length == 13 && sliders.All(s => s.Visible), "Basic mode tuning sliders");
+        Check(sliders.Length == 13 && sliders.Count(s => s.Visible) == 3 && sliders.All(s => s.Visible == s.Enabled), "Basic mode tuning sliders");
         var fan = sliders.Single(s => s.AccessibleName == "Видеокарта · Скорость кулеров");
         fan.Value = fan.Maximum;
         Press("Обзор");
