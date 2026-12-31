@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: 4d0e643e2bafd798fe523da85ca132d2a666d937
+          ref: d32ad11d2cc99a7e7decb8d5d27f37100dd3e332
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -110,21 +110,21 @@ jobs:
           test "$(gh api "$release" --jq '.tag_name + ":" + (.draft|tostring)')" = "v1.17.1:false"
           cd artifacts
           sha256sum Pulse-Setup.exe > SHA256SUMS.txt
-          cp Pulse-Setup.exe Pulse-Setup.license.exe
-          cp SHA256SUMS.txt SHA256SUMS.license.txt
-          gh release upload v1.17.1 Pulse-Setup.license.exe SHA256SUMS.license.txt
-          for name in Pulse-Setup.license.exe SHA256SUMS.license.txt; do
+          cp Pulse-Setup.exe Pulse-Setup.ramfix.exe
+          cp SHA256SUMS.txt SHA256SUMS.ramfix.txt
+          gh release upload v1.17.1 Pulse-Setup.ramfix.exe SHA256SUMS.ramfix.txt
+          for name in Pulse-Setup.ramfix.exe SHA256SUMS.ramfix.txt; do
             expected="sha256:$(sha256sum "$name" | cut -d' ' -f1)"
             actual=$(gh api "$release" --jq ".assets[] | select(.name == \"$name\") | .digest")
             test "$actual" = "$expected"
           done
-          setup=$(gh api "$release" --jq '.assets[]|select(.name=="Pulse-Setup.license.exe")|.id')
-          sums=$(gh api "$release" --jq '.assets[]|select(.name=="SHA256SUMS.license.txt")|.id')
-          test "$(gh api "$asset/976679964" --jq .name)" = Pulse-Setup.exe
-          test "$(gh api "$asset/976679965" --jq .name)" = SHA256SUMS.txt
-          gh api "$asset/976679964" -X PATCH -f name=Pulse-Setup.previous.exe >/dev/null
-          gh api "$asset/976679965" -X PATCH -f name=SHA256SUMS.previous.txt >/dev/null
+          setup=$(gh api "$release" --jq '.assets[]|select(.name=="Pulse-Setup.ramfix.exe")|.id')
+          sums=$(gh api "$release" --jq '.assets[]|select(.name=="SHA256SUMS.ramfix.txt")|.id')
+          test "$(gh api "$asset/976703438" --jq .name)" = Pulse-Setup.exe
+          test "$(gh api "$asset/976703431" --jq .name)" = SHA256SUMS.txt
+          gh api "$asset/976703438" -X PATCH -f name=Pulse-Setup.previous.exe >/dev/null
+          gh api "$asset/976703431" -X PATCH -f name=SHA256SUMS.previous.txt >/dev/null
           gh api "$asset/$setup" -X PATCH -f name=Pulse-Setup.exe --jq .browser_download_url
           gh api "$asset/$sums" -X PATCH -f name=SHA256SUMS.txt --jq .browser_download_url
-          gh api "$asset/976679964" -X DELETE
-          gh api "$asset/976679965" -X DELETE
+          gh api "$asset/976703438" -X DELETE
+          gh api "$asset/976703431" -X DELETE
