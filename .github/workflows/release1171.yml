@@ -1,0 +1,115 @@
+name: Prepare Pulse 1.17.1
+on:
+  push:
+    branches: [dev]
+    paths: [.github/workflows/release1171.yml]
+jobs:
+  prepare:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: d4ce33e51d36ec0826b7d7f788c9fc35a1c72d11
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Check locked packages and NuGet advisories
+        shell: pwsh
+        run: |
+          foreach ($project in 'Pulse.csproj','installer/Pulse.SetupSupport.csproj') {
+            dotnet restore $project --locked-mode -p:NuGetAuditMode=all '-warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904'
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Test sensors, memory cleanup, preferences and tuning profile
+        run: dotnet run --project tests/Temperatures.Tests.csproj -c Release
+
+      - name: Publish for Windows x64
+        run: dotnet publish Pulse.csproj --no-restore -c Release -r win-x64 --self-contained true -o artifacts/publish
+
+      - name: Build Russian setup wizard
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
+          if (!(Test-Path $compiler)) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "NSIS installation failed" }
+          }
+          $env:MAKENSIS = $compiler
+          python installer/build.py
+
+      - name: Test setup, shortcuts, repair, relocation and removal
+        shell: pwsh
+        run: ./tests/installer.ps1
+
+      - name: Install UI test dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m playwright install chromium
+
+      - name: Generate the demo
+        run: python demo.py
+
+      - name: Test the UI and native stress bridge
+        run: |
+          python test_ui.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_ui.py
+
+      - name: Check standalone Windows startup
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifacts/standalone
+          Copy-Item artifacts/publish/Pulse.exe artifacts/standalone/
+          $exe = (Resolve-Path artifacts/standalone/Pulse.exe).Path
+          foreach ($mode in @('--basic', '--licenses', 'default')) {
+            $params = @{ FilePath = $exe; PassThru = $true; WorkingDirectory = (Split-Path $exe) }
+            if ($mode -ne 'default') { $params.ArgumentList = $mode }
+            $app = Start-Process @params
+            try {
+              $limit = (Get-Date).AddSeconds(45)
+              do {
+                Start-Sleep -Milliseconds 500
+                $app.Refresh()
+                if ($app.HasExited) { throw "Pulse exited early in $mode mode" }
+              } until ($app.MainWindowTitle.StartsWith('Pulse') -or (Get-Date) -gt $limit)
+              if (!$app.MainWindowTitle.StartsWith('Pulse')) { throw "No Pulse window in $mode mode" }
+              if ($mode -eq 'default' -and $app.MainWindowTitle -ne 'Pulse — Мониторинг компьютера') {
+                throw "WebView2 did not signal ready, got $($app.MainWindowTitle)"
+              }
+              Start-Sleep -Seconds 5
+              $app.Refresh()
+              if ($app.HasExited -or !$app.Responding) { throw "Pulse unresponsive in $mode mode" }
+              Write-Host "$mode - $($app.MainWindowTitle)"
+            } finally {
+              if (!$app.HasExited) {
+                $null = $app.CloseMainWindow()
+                if (!$app.WaitForExit(10000)) { $app.Kill() }
+              }
+            }
+          }
+
+      - name: Upload tested installer to draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view v1.17.1 --json isDraft --jq .isDraft)" = true
+          test "$(git rev-parse HEAD)" = d4ce33e51d36ec0826b7d7f788c9fc35a1c72d11
+          cd artifacts
+          sha256sum Pulse-Setup.exe | tee SHA256SUMS.txt
+          sha256sum SHA256SUMS.txt
+          gh release upload v1.17.1 Pulse-Setup.exe SHA256SUMS.txt
+          test "sha256:$(cut -d' ' -f1 SHA256SUMS.txt)" = "$(gh api repos/${GITHUB_REPOSITORY}/releases/505038169 --jq '.assets[]|select(.name=="Pulse-Setup.exe")|.digest')"
+          gh release edit v1.17.1 --draft=false --latest
