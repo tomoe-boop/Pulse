@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: a2177b713f35ad77d07b5a9340f2e7ff5cddf567
+          ref: 4d0e643e2bafd798fe523da85ca132d2a666d937
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -120,11 +120,11 @@ jobs:
           done
           setup=$(gh api "$release" --jq '.assets[]|select(.name=="Pulse-Setup.license.exe")|.id')
           sums=$(gh api "$release" --jq '.assets[]|select(.name=="SHA256SUMS.license.txt")|.id')
-          test "$(gh api "$asset/976613735" --jq .name)" = Pulse-Setup.exe
-          test "$(gh api "$asset/976613736" --jq .name)" = SHA256SUMS.txt
-          gh api "$asset/976613735" -X PATCH -f name=Pulse-Setup.previous.exe >/dev/null
-          gh api "$asset/976613736" -X PATCH -f name=SHA256SUMS.previous.txt >/dev/null
+          test "$(gh api "$asset/976679964" --jq .name)" = Pulse-Setup.exe
+          test "$(gh api "$asset/976679965" --jq .name)" = SHA256SUMS.txt
+          gh api "$asset/976679964" -X PATCH -f name=Pulse-Setup.previous.exe >/dev/null
+          gh api "$asset/976679965" -X PATCH -f name=SHA256SUMS.previous.txt >/dev/null
           gh api "$asset/$setup" -X PATCH -f name=Pulse-Setup.exe --jq .browser_download_url
           gh api "$asset/$sums" -X PATCH -f name=SHA256SUMS.txt --jq .browser_download_url
-          gh api "$asset/976613735" -X DELETE
-          gh api "$asset/976613736" -X DELETE
+          gh api "$asset/976679964" -X DELETE
+          gh api "$asset/976679965" -X DELETE
